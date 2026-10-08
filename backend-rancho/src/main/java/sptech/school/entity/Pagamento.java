@@ -33,7 +33,7 @@ public class Pagamento {
     private LocalDate dataPagamento;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "forma_pagamento", nullable = false)
+    @Column(name = "forma_pagamento")
     private FormaPagamento formaPagamento;
 
     @Enumerated(EnumType.STRING)
@@ -46,4 +46,10 @@ public class Pagamento {
             orphanRemoval = true
     )
     private List<PagamentoEscala> escalas = new ArrayList<>();
+
+    @Column(nullable = false)
+    private LocalDate periodoInicio;
+
+    @Column(nullable = false)
+    private LocalDate periodoFim;
 }
