@@ -45,9 +45,10 @@ public class PagamentoMapper {
         response.setTotalPagoDinheiro(totalPagoDinheiro);
         response.setCustoTotalMO(custoTotalMO);
 
-        response.setInicio(ultimoPagamento.getPeriodoInicio());
-
-        response.setFim(ultimoPagamento.getPeriodoFim());
+        if (ultimoPagamento != null) {
+            response.setInicio(ultimoPagamento.getPeriodoInicio());
+            response.setFim(ultimoPagamento.getPeriodoFim());
+        }
 
         return response;
     }

@@ -15,9 +15,13 @@ import sptech.school.mapper.FuncionarioMapper;
 import sptech.school.repository.EnderecoFuncionarioRepository;
 import sptech.school.repository.FuncionarioRepository;
 import sptech.school.repository.SetorRepository;
+import sptech.school.repository.AvaliacaoRepository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +31,7 @@ public class FuncionarioService {
     private final FuncionarioRepository funcionarioRepository;
     private final SetorRepository setorRepository;
     private final EnderecoFuncionarioRepository enderecoRepository;
+        private final AvaliacaoRepository avaliacaoRepository;
 
     @Transactional
     public FuncionarioResponse criar(FuncionarioRequest request) {
@@ -48,7 +53,7 @@ public class FuncionarioService {
 
         log.info("Funcionário cadastrado com sucesso. Nome: {}", salvo.getNome());
 
-        return FuncionarioMapper.toResponse(salvo);
+        return FuncionarioMapper.toResponse(salvo, endereco);
     }
 
     @Transactional
@@ -78,7 +83,7 @@ public class FuncionarioService {
 
         log.info("Funcionário atualizado com sucesso. ID: {}", salvo.getId());
 
-        return FuncionarioMapper.toResponse(salvo);
+        return FuncionarioMapper.toResponse(salvo, endereco);
     }
 
     @Transactional
@@ -100,11 +105,15 @@ public class FuncionarioService {
         log.info("Buscando todos os funcionários");
 
         List<Funcionario> funcionarios = funcionarioRepository.findAll();
+        Map<Long, AvaliacaoRepository.ResumoAvaliacao> resumoAvaliacoes = carregarResumoAvaliacoes();
 
         log.info("Quantidade de funcionários encontrados: {}", funcionarios.size());
 
         return funcionarios.stream()
-                .map(FuncionarioMapper::toResponse)
+                .map(funcionario -> FuncionarioMapper.toResponse(funcionario,
+                        enderecoRepository.findByFuncionarioId(funcionario.getId()).orElse(null),
+                        resumoAvaliacoes.get(funcionario.getId()) == null ? null : resumoAvaliacoes.get(funcionario.getId()).getMedia(),
+                        resumoAvaliacoes.get(funcionario.getId()) == null ? 0L : resumoAvaliacoes.get(funcionario.getId()).getQuantidade()))
                 .toList();
     }
 
@@ -114,11 +123,15 @@ public class FuncionarioService {
 
         List<Funcionario> funcionarios =
                 funcionarioRepository.findBySetorId(setorId);
+        Map<Long, AvaliacaoRepository.ResumoAvaliacao> resumoAvaliacoes = carregarResumoAvaliacoes();
 
         log.info("Funcionários encontrados no setor {}: {}", setorId, funcionarios.size());
 
         return funcionarios.stream()
-                .map(FuncionarioMapper::toResponse)
+                .map(funcionario -> FuncionarioMapper.toResponse(funcionario,
+                        enderecoRepository.findByFuncionarioId(funcionario.getId()).orElse(null),
+                        resumoAvaliacoes.get(funcionario.getId()) == null ? null : resumoAvaliacoes.get(funcionario.getId()).getMedia(),
+                        resumoAvaliacoes.get(funcionario.getId()) == null ? 0L : resumoAvaliacoes.get(funcionario.getId()).getQuantidade()))
                 .toList();
     }
 
@@ -128,11 +141,20 @@ public class FuncionarioService {
 
         List<Funcionario> funcionarios =
                 funcionarioRepository.findByNomeContainingIgnoreCase(nome);
+        Map<Long, AvaliacaoRepository.ResumoAvaliacao> resumoAvaliacoes = carregarResumoAvaliacoes();
 
         log.info("Funcionários encontrados para '{}': {}", nome, funcionarios.size());
 
         return funcionarios.stream()
-                .map(FuncionarioMapper::toResponse)
+                .map(funcionario -> FuncionarioMapper.toResponse(funcionario,
+                        enderecoRepository.findByFuncionarioId(funcionario.getId()).orElse(null),
+                        resumoAvaliacoes.get(funcionario.getId()) == null ? null : resumoAvaliacoes.get(funcionario.getId()).getMedia(),
+                        resumoAvaliacoes.get(funcionario.getId()) == null ? 0L : resumoAvaliacoes.get(funcionario.getId()).getQuantidade()))
                 .toList();
+    }
+
+    private Map<Long, AvaliacaoRepository.ResumoAvaliacao> carregarResumoAvaliacoes() {
+        return avaliacaoRepository.buscarResumoPorFuncionario().stream()
+                .collect(Collectors.toMap(AvaliacaoRepository.ResumoAvaliacao::getFuncionarioId, Function.identity()));
     }
 }

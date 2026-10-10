@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.*;
 import sptech.school.dto.request.EscalaRequest;
 import sptech.school.dto.response.EscalaResponse;
 import sptech.school.service.EscalaService;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
+import java.util.List;
 
 @RestController
 @RequestMapping("/escala")
@@ -31,5 +34,18 @@ public class EscalaController {
         EscalaResponse response = escalaService.editar(id, request);
 
         return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> excluir(@PathVariable Long id) {
+        escalaService.excluir(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping
+    public ResponseEntity<List<EscalaResponse>> listar(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim) {
+        return ResponseEntity.ok(escalaService.listarPorPeriodo(inicio, fim));
     }
 }

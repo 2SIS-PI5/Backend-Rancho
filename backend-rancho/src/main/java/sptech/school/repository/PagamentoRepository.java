@@ -66,6 +66,15 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
             String setor
     );
 
+                @Query("""
+                SELECT p
+                FROM Pagamento p
+                WHERE p.status = 'PENDENTE'
+                        AND (:setor IS NULL OR p.funcionario.setor.nome = :setor)
+                ORDER BY p.funcionario.nome
+                """)
+                List<Pagamento> buscarTodosPendentes(String setor);
+
 
     @Query("""
     SELECT p

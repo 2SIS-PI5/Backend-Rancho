@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 public class FuncionarioRequest {
 
     @NotBlank(message = "Nome é obrigatório")
-    @Size(max = 100, message = "Nome deve ter no máximo 100 caracteres")
+        @Size(min = 2, max = 100, message = "Nome deve ter entre 2 e 100 caracteres")
     private String nome;
 
     @NotBlank(message = "Telefone é obrigatório")
@@ -29,6 +29,7 @@ public class FuncionarioRequest {
     private String cep;
 
     @NotBlank(message = "Chave PIX é obrigatória")
+        @Size(max = 100, message = "Chave PIX deve ter no máximo 100 caracteres")
     private String chavePix;
 
     @NotNull(message = "Setor é obrigatório")
@@ -36,6 +37,7 @@ public class FuncionarioRequest {
 
     @NotNull(message = "Valor da diária é obrigatório")
     @DecimalMin(value = "0.01", message = "Valor da diária deve ser maior que zero")
+        @DecimalMax(value = "99999.99", message = "Valor da diária deve ser no máximo 99999.99")
     private BigDecimal valorDiaria;
 
     @NotNull(message = "Informe se possui ajuda de transporte")
