@@ -1,0 +1,221 @@
+package sptech.school.service;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import sptech.school.dto.response.*;
+import sptech.school.entity.EscalaFuncionario;
+import sptech.school.entity.Pagamento;
+import sptech.school.repository.EscalaFuncionarioRepository;
+import sptech.school.repository.PagamentoRepository;
+import sptech.school.entity.Funcionario;
+
+import java.time.DayOfWeek;
+import java.time.format.TextStyle;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class HistoricoService {
+
+    private final PagamentoRepository pagamentoRepository;
+    private final EscalaFuncionarioRepository escalaFuncionarioRepository;
+
+    public HistoricoResumoResponse buscarResumo(LocalDate inicio, LocalDate fim) {
+
+        log.info("Buscando resumo do histórico. Período: {} até {}", inicio, fim);
+
+        List<HistoricoFuncionarioResponse> funcionarios =
+                buscarFuncionarios(inicio, fim);
+
+        BigDecimal custoTotalMaoObra = funcionarios.stream()
+                .map(HistoricoFuncionarioResponse::getValorTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal pagoDinheiro = funcionarios.stream()
+                .flatMap(f -> f.getPagamentos().stream())
+                .filter(p -> p.getFormaPagamento().name().equals("DINHEIRO"))
+                .map(HistoricoPagamentoResponse::getValor)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal pagoPix = funcionarios.stream()
+                .flatMap(f -> f.getPagamentos().stream())
+                .filter(p -> p.getFormaPagamento().name().equals("PIX"))
+                .map(HistoricoPagamentoResponse::getValor)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        Long quantidadeFuncionarios = funcionarios.stream().count();
+
+        return new HistoricoResumoResponse(
+                custoTotalMaoObra,
+                pagoDinheiro,
+                pagoPix,
+                quantidadeFuncionarios
+        );
+    }
+
+    public List<HistoricoFuncionarioResponse> buscarFuncionarios(
+            LocalDate inicio,
+            LocalDate fim) {
+
+        log.info(
+                "Buscando funcionários do histórico. Período: {} até {}",
+                inicio, fim
+        );
+
+        List<EscalaFuncionario> escalas =
+                escalaFuncionarioRepository.buscarPorPeriodo(inicio, fim);
+
+        List<Pagamento> pagamentos =
+                pagamentoRepository.buscarPagosPelasDatasTrabalhadas(inicio, fim);
+
+        Map<Long, List<EscalaFuncionario>> escalasPorFuncionario =
+                escalas.stream()
+                        .collect(Collectors.groupingBy(
+                                ef -> ef.getFuncionario().getId()
+                        ));
+
+        Map<Long, List<Pagamento>> pagamentosPorFuncionario =
+                pagamentos.stream()
+                        .collect(Collectors.groupingBy(
+                                p -> p.getFuncionario().getId()
+                        ));
+
+        return escalasPorFuncionario.entrySet()
+                .stream()
+                .map(entry -> {
+
+                    Long funcionarioId = entry.getKey();
+
+                    List<EscalaFuncionario> escalasFuncionario =
+                            entry.getValue();
+
+                    Funcionario funcionario =
+                            escalasFuncionario.get(0).getFuncionario();
+
+                    int diasTrabalhados = (int) escalasFuncionario.stream()
+                            .map(ef -> ef.getEscala().getDataEscala())
+                            .distinct()
+                            .count();
+
+                    List<Pagamento> pagamentosFuncionario =
+                            pagamentosPorFuncionario.getOrDefault(
+                                    funcionarioId,
+                                    List.of()
+                            );
+
+                    List<HistoricoPagamentoResponse> pagamentosResponse =
+                            pagamentosFuncionario.stream()
+                                    .map(p -> {
+
+                                        long escalasPagasNoPeriodo =
+                                                p.getEscalas().stream()
+                                                        .filter(pe -> {
+                                                            LocalDate data =
+                                                                    pe.getEscalaFuncionario()
+                                                                            .getEscala()
+                                                                            .getDataEscala();
+
+                                                            return !data.isBefore(inicio)
+                                                                    && !data.isAfter(fim);
+                                                        })
+                                                        .count();
+
+                                        BigDecimal valorNoPeriodo =
+                                                funcionario.getValorDiaria()
+                                                        .multiply(
+                                                                BigDecimal.valueOf(
+                                                                        escalasPagasNoPeriodo
+                                                                )
+                                                        );
+
+                                        return new HistoricoPagamentoResponse(
+                                                valorNoPeriodo,
+                                                p.getFormaPagamento()
+                                        );
+                                    })
+                                    .filter(p -> p.getValor().compareTo(
+                                            BigDecimal.ZERO) > 0)
+                                    .toList();
+
+                    BigDecimal valorTotal = pagamentosResponse.stream()
+                            .map(HistoricoPagamentoResponse::getValor)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                    return new HistoricoFuncionarioResponse(
+                            funcionario.getId(),
+                            funcionario.getNome(),
+                            funcionario.getSetor().getNome(),
+                            diasTrabalhados,
+                            valorTotal,
+                            pagamentosResponse
+                    );
+                })
+                .toList();
+    }
+
+    public List<HistoricoDetalhePeriodoResponse> buscarDetalhesPeriodo(
+            LocalDate inicio,
+            LocalDate fim
+    ) {
+        log.info(
+                "Buscando detalhes das escalas. Período: {} até {}",
+                inicio,
+                fim
+        );
+
+        List<EscalaFuncionario> escalas = escalaFuncionarioRepository.buscarPorPeriodo(inicio, fim);
+
+        Map<LocalDate, List<EscalaFuncionario>> escalasPorDia =
+                escalas.stream()
+                        .collect(Collectors.groupingBy(
+                                ef -> ef.getEscala().getDataEscala(),
+                                TreeMap::new,
+                                Collectors.toList()
+                        ));
+
+        return escalasPorDia.entrySet()
+                .stream()
+                .map(entry -> {
+
+                    LocalDate dia = entry.getKey();
+
+                    List<HistoricoDetalheFuncionarioResponse> funcionarios =
+                            entry.getValue()
+                                    .stream()
+                                    .map(ef -> ef.getFuncionario())
+                                    .collect(Collectors.toMap(
+                                            funcionario -> funcionario.getId(),
+                                            funcionario -> new HistoricoDetalheFuncionarioResponse(
+                                                    funcionario.getId(),
+                                                    funcionario.getNome(),
+                                                    funcionario.getSetor().getNome()
+                                            ),
+                                            (f1, f2) -> f1
+                                    ))
+                                    .values()
+                                    .stream()
+                                    .sorted((f1, f2) -> f1.getNome().compareTo(f2.getNome()))
+                                    .toList();
+
+                    DayOfWeek diaDaSemana = dia.getDayOfWeek();
+
+                    String nomeDiaSemana = diaDaSemana.getDisplayName(
+                            TextStyle.FULL,
+                            Locale.forLanguageTag("pt-BR")
+                    );
+
+                    return new HistoricoDetalhePeriodoResponse(
+                            dia,
+                            nomeDiaSemana,
+                            funcionarios.stream().count(),
+                            funcionarios
+                    );
+                })
+                .toList();
+    }
+}
