@@ -15,7 +15,6 @@ import sptech.school.repository.PagamentoEscalaRepository;
 import sptech.school.repository.PagamentoRepository;
 import sptech.school.entity.Pagamento;
 import java.math.BigDecimal;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;

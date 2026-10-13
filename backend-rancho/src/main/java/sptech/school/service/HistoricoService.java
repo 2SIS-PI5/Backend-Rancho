@@ -218,4 +218,58 @@ public class HistoricoService {
                 })
                 .toList();
     }
+
+    public List<VisaoGeralCustoSetorResponse> buscarCustosPorSetor(
+            LocalDate inicio,
+            LocalDate fim
+    ) {
+        List<HistoricoFuncionarioResponse> funcionarios =
+                buscarFuncionarios(inicio, fim);
+
+        List<String> setores = List.of(
+                "Cozinha",
+                "Salão",
+                "Atividades"
+        );
+
+        BigDecimal custoTotalGeral = funcionarios.stream()
+                .map(HistoricoFuncionarioResponse::getValorTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        return setores.stream()
+                .map(setor -> {
+                    List<HistoricoFuncionarioResponse> funcionariosSetor =
+                            funcionarios.stream()
+                                    .filter(f -> f.getSetor().equalsIgnoreCase(setor))
+                                    .toList();
+
+                    BigDecimal custoTotalSetor = funcionariosSetor.stream()
+                            .map(HistoricoFuncionarioResponse::getValorTotal)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                    long qtdFuncionarios = funcionariosSetor.stream()
+                            .map(HistoricoFuncionarioResponse::getFuncionarioId)
+                            .distinct()
+                            .count();
+
+                    BigDecimal porcentagem =
+                            custoTotalGeral.compareTo(BigDecimal.ZERO) == 0
+                                    ? BigDecimal.ZERO
+                                    : custoTotalSetor
+                                    .multiply(BigDecimal.valueOf(100))
+                                    .divide(
+                                            custoTotalGeral,
+                                            2,
+                                            java.math.RoundingMode.HALF_UP
+                                    );
+
+                    return new VisaoGeralCustoSetorResponse(
+                            setor,
+                            custoTotalSetor,
+                            porcentagem,
+                            qtdFuncionarios
+                    );
+                })
+                .toList();
+    }
 }
