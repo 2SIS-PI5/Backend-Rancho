@@ -12,12 +12,12 @@ import java.util.Optional;
 public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
 
     @Query("""
-        SELECT COALESCE(SUM(p.valor), 0)
-        FROM Pagamento p
-        WHERE p.formaPagamento = 'PIX'
-          AND p.status = 'PAGO'
-          AND p.periodoInicio = :inicio
-          AND p.periodoFim = :fim
+    SELECT COALESCE(SUM(p.valor), 0)
+    FROM Pagamento p
+    WHERE p.formaPagamento = 'PIX'
+      AND p.status = 'PAGO'
+      AND p.periodoInicio >= :inicio
+      AND p.periodoFim <= :fim
     """)
     BigDecimal somarPagoPix(
             LocalDate inicio,
@@ -25,12 +25,12 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
     );
 
     @Query("""
-        SELECT COALESCE(SUM(p.valor), 0)
-        FROM Pagamento p
-        WHERE p.formaPagamento = 'DINHEIRO'
-          AND p.status = 'PAGO'
-          AND p.periodoInicio = :inicio
-          AND p.periodoFim = :fim
+    SELECT COALESCE(SUM(p.valor), 0)
+    FROM Pagamento p
+    WHERE p.formaPagamento = 'DINHEIRO'
+      AND p.status = 'PAGO'
+      AND p.periodoInicio >= :inicio
+      AND p.periodoFim <= :fim
     """)
     BigDecimal somarPagoDinheiro(
             LocalDate inicio,
@@ -38,11 +38,10 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
     );
 
     @Query("""
-        SELECT COALESCE(SUM(p.valor), 0)
-        FROM Pagamento p
-        WHERE p.status = 'PAGO'
-          AND p.periodoInicio = :inicio
-          AND p.periodoFim = :fim
+    SELECT COALESCE(SUM(p.valor), 0)
+    FROM Pagamento p
+    WHERE p.periodoInicio >= :inicio
+      AND p.periodoFim <= :fim
     """)
     BigDecimal somarCustoTotalMO(
             LocalDate inicio,
@@ -104,5 +103,20 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
             LocalDate inicio,
             LocalDate fim,
             String setor
+    );
+
+    @Query("""
+    SELECT DISTINCT p
+    FROM Pagamento p
+    JOIN FETCH p.funcionario f
+    JOIN FETCH p.escalas pe
+    JOIN FETCH pe.escalaFuncionario ef
+    JOIN FETCH ef.escala e
+    WHERE p.status = 'PAGO'
+      AND e.dataEscala BETWEEN :inicio AND :fim
+""")
+    List<Pagamento> buscarPagosPelasDatasTrabalhadas(
+            LocalDate inicio,
+            LocalDate fim
     );
 }
