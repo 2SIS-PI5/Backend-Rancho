@@ -13,16 +13,6 @@ public interface EscalaFuncionarioRepository
     List<EscalaFuncionario> findByEscalaId(Long escalaId);
 
     @Query("""
-    SELECT COUNT(DISTINCT ef.funcionario.id)
-    FROM EscalaFuncionario ef
-    WHERE ef.escala.dataEscala BETWEEN :inicio AND :fim
-    """)
-    Long contarFuncionariosNoPeriodo(
-            LocalDate inicio,
-            LocalDate fim
-    );
-
-    @Query("""
     SELECT ef
     FROM EscalaFuncionario ef
     JOIN FETCH ef.escala e
@@ -35,5 +25,5 @@ public interface EscalaFuncionarioRepository
             LocalDate fim
     );
 
-
+    void deleteByEscalaId(Long escalaId);
 }

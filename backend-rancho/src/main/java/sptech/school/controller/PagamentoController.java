@@ -9,7 +9,9 @@ import sptech.school.dto.response.PagamentoResumoResponse;
 import sptech.school.entity.Pagamento;
 import sptech.school.service.PagamentoService;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/pagamento")
@@ -19,9 +21,15 @@ public class PagamentoController {
     private final PagamentoService pagamentoService;
 
     @PostMapping("/gerar")
-    public ResponseEntity<Void> gerarPagamentos() {
-        pagamentoService.gerarPagamentos();
-        return ResponseEntity.ok().build();
+    public ResponseEntity<Map<String, Object>> gerarPagamentos() {
+
+        int quantidadeGerada = pagamentoService.gerarPagamentos();
+
+        Map<String, Object> resposta = new HashMap<>();
+
+        resposta.put("quantidadeGerada", quantidadeGerada);
+
+        return ResponseEntity.ok(resposta);
     }
 
     @GetMapping

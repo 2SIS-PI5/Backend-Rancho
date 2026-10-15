@@ -18,6 +18,5 @@ public class EscalaRequest {
     @NotNull
     private Turno turno;
 
-    @NotEmpty
     private List<Long> funcionariosIds;
 }

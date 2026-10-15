@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import sptech.school.dto.request.FuncionarioRequest;
 import sptech.school.dto.response.FuncionarioResponse;
+import sptech.school.dto.response.SetorResponse;
 import sptech.school.service.FuncionarioService;
 import java.util.List;
 
@@ -66,6 +67,13 @@ public class FuncionarioController {
 
         List<FuncionarioResponse> response =
                 funcionarioService.buscarPorNome(nome);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/setores")
+    public ResponseEntity<List<SetorResponse>> buscarSetores() {
+        List<SetorResponse> response = funcionarioService.buscarSetores();
 
         return ResponseEntity.ok(response);
     }

@@ -14,6 +14,7 @@ public class FuncionarioResponse {
     private Long id;
     private String nome;
     private String telefone;
+    private String cep;
     private String chavePix;
     private String setor;
     private BigDecimal valorDiaria;

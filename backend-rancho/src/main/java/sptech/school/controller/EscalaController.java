@@ -11,6 +11,8 @@ import sptech.school.dto.request.EscalaRequest;
 import sptech.school.dto.response.EscalaResponse;
 import sptech.school.service.EscalaService;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/escala")
 @RequiredArgsConstructor
@@ -32,4 +34,20 @@ public class EscalaController {
 
         return ResponseEntity.ok(response);
     }
+
+    @GetMapping
+    public ResponseEntity<List<EscalaResponse>> listar() {
+
+        List<EscalaResponse> response = escalaService.listar();
+
+        return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deletar(@PathVariable Long id) {
+        escalaService.deletar(id);
+
+        return ResponseEntity.noContent().build();
+    }
+
 }

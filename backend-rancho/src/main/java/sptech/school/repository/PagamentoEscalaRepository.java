@@ -21,4 +21,5 @@ public interface PagamentoEscalaRepository extends JpaRepository<PagamentoEscala
     """)
     List<EscalaFuncionario> findEscalasAindaNaoPagas();
 
+    boolean existsByEscalaFuncionarioEscalaId(Long escalaId);
 }

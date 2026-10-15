@@ -6,16 +6,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sptech.school.dto.request.FuncionarioRequest;
 import sptech.school.dto.response.FuncionarioResponse;
+import sptech.school.dto.response.SetorResponse;
 import sptech.school.entity.EnderecoFuncionario;
 import sptech.school.entity.Funcionario;
 import sptech.school.entity.Setor;
 import sptech.school.entity.enums.StatusFuncionario;
 import sptech.school.mapper.EnderecoFuncionarioMapper;
 import sptech.school.mapper.FuncionarioMapper;
+import sptech.school.mapper.SetorMapper;
 import sptech.school.repository.EnderecoFuncionarioRepository;
 import sptech.school.repository.FuncionarioRepository;
 import sptech.school.repository.SetorRepository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -44,15 +47,15 @@ public class FuncionarioService {
         EnderecoFuncionario endereco =
                 EnderecoFuncionarioMapper.toEntity(request.getCep(), salvo);
 
-        enderecoRepository.save(endereco);
+        EnderecoFuncionario enderecoSalvo = enderecoRepository.save(endereco);
 
         log.info("Funcionário cadastrado com sucesso. Nome: {}", salvo.getNome());
 
-        return FuncionarioMapper.toResponse(salvo);
+        return FuncionarioMapper.toResponse(salvo, enderecoSalvo);
     }
 
     @Transactional
-    public FuncionarioResponse editar(Long id,FuncionarioRequest request) {
+    public FuncionarioResponse editar(Long id, FuncionarioRequest request) {
         log.info("Iniciando edição do funcionário. ID: {}", id);
 
         Funcionario funcionario = funcionarioRepository.findById(id)
@@ -61,7 +64,8 @@ public class FuncionarioService {
         Setor novoSetor = setorRepository.findById(request.getSetorId())
                 .orElseThrow(() -> new RuntimeException("Setor não encontrado"));
 
-        EnderecoFuncionario endereco = enderecoRepository.findByFuncionarioId(funcionario.getId())
+        EnderecoFuncionario endereco = enderecoRepository
+                .findByFuncionarioId(funcionario.getId())
                 .orElseThrow(() -> new RuntimeException("Endereço não encontrado"));
 
         endereco.setCep(request.getCep());
@@ -78,7 +82,7 @@ public class FuncionarioService {
 
         log.info("Funcionário atualizado com sucesso. ID: {}", salvo.getId());
 
-        return FuncionarioMapper.toResponse(salvo);
+        return FuncionarioMapper.toResponse(salvo, endereco);
     }
 
     @Transactional
@@ -99,13 +103,21 @@ public class FuncionarioService {
     public List<FuncionarioResponse> listar() {
         log.info("Buscando todos os funcionários");
 
-        List<Funcionario> funcionarios = funcionarioRepository.findAll();
+        List<Funcionario> funcionarios = funcionarioRepository.findAllByOrderByCriadoEmDesc();
 
-        log.info("Quantidade de funcionários encontrados: {}", funcionarios.size());
+        List<FuncionarioResponse> respostas = funcionarios.stream()
+                .map(funcionario -> {
+                    EnderecoFuncionario endereco = enderecoRepository
+                            .findByFuncionarioId(funcionario.getId())
+                            .orElse(null);
 
-        return funcionarios.stream()
-                .map(FuncionarioMapper::toResponse)
+                    return FuncionarioMapper.toResponse(funcionario, endereco);
+                })
                 .toList();
+
+        log.info("Quantidade de funcionários encontrados: {}", respostas.size());
+
+        return respostas;
     }
 
     @Transactional(readOnly = true)
@@ -115,11 +127,19 @@ public class FuncionarioService {
         List<Funcionario> funcionarios =
                 funcionarioRepository.findBySetorId(setorId);
 
-        log.info("Funcionários encontrados no setor {}: {}", setorId, funcionarios.size());
+        List<FuncionarioResponse> respostas = funcionarios.stream()
+                .map(funcionario -> {
+                    EnderecoFuncionario endereco = enderecoRepository
+                            .findByFuncionarioId(funcionario.getId())
+                            .orElse(null);
 
-        return funcionarios.stream()
-                .map(FuncionarioMapper::toResponse)
+                    return FuncionarioMapper.toResponse(funcionario, endereco);
+                })
                 .toList();
+
+        log.info("Funcionários encontrados no setor {}: {}", setorId, respostas.size());
+
+        return respostas;
     }
 
     @Transactional(readOnly = true)
@@ -129,10 +149,32 @@ public class FuncionarioService {
         List<Funcionario> funcionarios =
                 funcionarioRepository.findByNomeContainingIgnoreCase(nome);
 
-        log.info("Funcionários encontrados para '{}': {}", nome, funcionarios.size());
+        List<FuncionarioResponse> respostas = funcionarios.stream()
+                .map(funcionario -> {
+                    EnderecoFuncionario endereco = enderecoRepository
+                            .findByFuncionarioId(funcionario.getId())
+                            .orElse(null);
 
-        return funcionarios.stream()
-                .map(FuncionarioMapper::toResponse)
+                    return FuncionarioMapper.toResponse(funcionario, endereco);
+                })
+                .toList();
+
+        log.info("Funcionários encontrados para '{}': {}", nome, respostas.size());
+
+        return respostas;
+    }
+
+    @Transactional(readOnly = true)
+    public List<SetorResponse> buscarSetores() {
+        log.info("Buscando todos os setores do restaurante");
+
+        List<Setor> setores = setorRepository.findAll();
+
+        log.info("Setores encontrados: {}", setores.size());
+
+        return setores.stream()
+                .map(SetorMapper::toResponse)
                 .toList();
     }
+
 }

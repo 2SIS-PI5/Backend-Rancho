@@ -24,4 +24,5 @@ public class PagamentoResponse {
     private FormaPagamento formaPagamento;
     private LocalDate dataPagamento;
     private StatusPagamento status;
+    private LocalDate periodoInicio;
 }
