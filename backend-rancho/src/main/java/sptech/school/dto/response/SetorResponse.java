@@ -9,3 +9,4 @@ public class SetorResponse {
     private Long id;
     private String nome;
 }
+

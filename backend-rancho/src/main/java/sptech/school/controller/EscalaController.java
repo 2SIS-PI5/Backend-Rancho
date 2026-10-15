@@ -2,9 +2,6 @@ package sptech.school.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import sptech.school.dto.request.EscalaRequest;
@@ -17,6 +14,7 @@ import java.util.List;
 @RequestMapping("/escala")
 @RequiredArgsConstructor
 public class EscalaController {
+
     private final EscalaService escalaService;
 
     @PostMapping
@@ -28,7 +26,9 @@ public class EscalaController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<EscalaResponse> editar(@PathVariable Long id, @RequestBody @Valid EscalaRequest request) {
+    public ResponseEntity<EscalaResponse> editar(
+            @PathVariable Long id,
+            @RequestBody @Valid EscalaRequest request) {
 
         EscalaResponse response = escalaService.editar(id, request);
 
@@ -45,9 +45,9 @@ public class EscalaController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deletar(@PathVariable Long id) {
+
         escalaService.deletar(id);
 
         return ResponseEntity.noContent().build();
     }
-
 }

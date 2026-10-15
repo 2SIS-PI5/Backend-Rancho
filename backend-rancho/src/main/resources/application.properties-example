@@ -31,8 +31,8 @@ spring.security.user.password=admin
 # ================================================================
 spring.datasource.url=${DATABASE_URL:jdbc:h2:file:./rancho-db}
 spring.datasource.driver-class-name=${DATABASE_DRIVER:org.h2.Driver}
-spring.datasource.username=${DATABASE_USERNAME:sa}
-spring.datasource.password=${DATABASE_PASSWORD:}
+spring.datasource.username=${DATABASE_USERNAME:root}
+spring.datasource.password=${DATABASE_PASSWORD:Dahbur1971}
 spring.jpa.database-platform=${JPA_DIALECT:org.hibernate.dialect.H2Dialect}
 spring.jpa.hibernate.ddl-auto=update
 

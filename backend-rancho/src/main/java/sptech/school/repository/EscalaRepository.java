@@ -5,8 +5,13 @@ import sptech.school.entity.Escala;
 import sptech.school.entity.enums.Turno;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 public interface EscalaRepository extends JpaRepository<Escala, Long> {
     Optional<Escala> findByDataEscalaAndTurno(LocalDate dataEscala, Turno turno);
+
+    List<Escala> findByDataEscalaBetweenOrderByDataEscalaAsc(LocalDate inicio, LocalDate fim);
+
+    boolean existsByDataEscalaAndTurnoAndIdNot(LocalDate dataEscala, Turno turno, Long id);
 }

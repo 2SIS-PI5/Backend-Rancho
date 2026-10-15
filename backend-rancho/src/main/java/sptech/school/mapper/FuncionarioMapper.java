@@ -21,10 +21,11 @@ public class FuncionarioMapper {
         return funcionario;
     }
 
-
     public static FuncionarioResponse toResponse(
-            Funcionario funcionario, EnderecoFuncionario endereco
+            Funcionario funcionario,
+            EnderecoFuncionario endereco
     ) {
+
         FuncionarioResponse response = new FuncionarioResponse();
 
         response.setId(funcionario.getId());
@@ -37,6 +38,7 @@ public class FuncionarioMapper {
 
         response.setChavePix(funcionario.getChavePix());
         response.setSetor(funcionario.getSetor().getNome());
+        response.setSetorId(funcionario.getSetor().getId());
         response.setValorDiaria(funcionario.getValorDiaria());
         response.setAjudaTransporte(funcionario.getAjudaTransporte());
         response.setStatus(funcionario.getStatus());

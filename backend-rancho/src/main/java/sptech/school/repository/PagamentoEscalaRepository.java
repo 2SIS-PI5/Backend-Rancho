@@ -10,6 +10,8 @@ import java.util.List;
 public interface PagamentoEscalaRepository extends JpaRepository<PagamentoEscala, Long> {
 
     boolean existsByEscalaFuncionarioId(Long escalaFuncionarioId);
+
+    boolean existsByEscalaFuncionarioEscalaId(Long escalaId);
     @Query("""
          SELECT ef FROM EscalaFuncionario ef
          WHERE NOT EXISTS (

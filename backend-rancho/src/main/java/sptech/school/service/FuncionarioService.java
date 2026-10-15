@@ -18,7 +18,6 @@ import sptech.school.repository.EnderecoFuncionarioRepository;
 import sptech.school.repository.FuncionarioRepository;
 import sptech.school.repository.SetorRepository;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -103,7 +102,8 @@ public class FuncionarioService {
     public List<FuncionarioResponse> listar() {
         log.info("Buscando todos os funcionários");
 
-        List<Funcionario> funcionarios = funcionarioRepository.findAllByOrderByCriadoEmDesc();
+        List<Funcionario> funcionarios =
+                funcionarioRepository.findAllByOrderByCriadoEmDesc();
 
         List<FuncionarioResponse> respostas = funcionarios.stream()
                 .map(funcionario -> {
@@ -176,5 +176,4 @@ public class FuncionarioService {
                 .map(SetorMapper::toResponse)
                 .toList();
     }
-
 }

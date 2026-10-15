@@ -17,8 +17,12 @@ public class FuncionarioResponse {
     private String cep;
     private String chavePix;
     private String setor;
+    private Long setorId;
+    private String cep;
     private BigDecimal valorDiaria;
     private Boolean ajudaTransporte;
     private StatusFuncionario status;
     private LocalDateTime criadoEm;
+    private Double mediaAvaliacoes;
+    private Long quantidadeAvaliacoes;
 }

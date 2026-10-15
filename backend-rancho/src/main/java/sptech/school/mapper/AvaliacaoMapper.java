@@ -7,6 +7,7 @@ import sptech.school.entity.Avaliacao;
 import sptech.school.entity.Funcionario;
 
 import java.util.List;
+import java.math.RoundingMode;
 
 
 public class AvaliacaoMapper {
@@ -37,18 +38,25 @@ public class AvaliacaoMapper {
     public static AvaliacaoFuncionarioResponse toFuncionarioResponse(Funcionario funcionario,
             List<Avaliacao> avaliacoes) {
 
-        AvaliacaoFuncionarioResponse response = new AvaliacaoFuncionarioResponse();
-
         double media = avaliacoes.stream()
-                .mapToInt(Avaliacao::getNota)
-                .average()
-                .orElse(0.0);
+            .mapToInt(Avaliacao::getNota)
+            .average()
+            .orElse(0.0);
+
+        return toFuncionarioResponse(funcionario, media, (long) avaliacoes.size());
+        }
+
+        public static AvaliacaoFuncionarioResponse toFuncionarioResponse(Funcionario funcionario,
+            Double mediaAvaliacoes, Long quantidadeAvaliacoes) {
+
+        AvaliacaoFuncionarioResponse response = new AvaliacaoFuncionarioResponse();
 
         response.setFuncionarioId(funcionario.getId());
         response.setNome(funcionario.getNome());
         response.setCargo(funcionario.getSetor().getNome());
-        response.setMediaAvaliacoes(media);
-        response.setQuantidadeAvaliacoes((long) avaliacoes.size());
+        response.setMediaAvaliacoes(mediaAvaliacoes == null ? 0.0 :
+            java.math.BigDecimal.valueOf(mediaAvaliacoes).setScale(1, RoundingMode.HALF_UP).doubleValue());
+        response.setQuantidadeAvaliacoes(quantidadeAvaliacoes == null ? 0L : quantidadeAvaliacoes);
 
         return response;
     }

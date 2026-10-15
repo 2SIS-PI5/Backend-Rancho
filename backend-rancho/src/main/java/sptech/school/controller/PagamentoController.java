@@ -1,6 +1,7 @@
 package sptech.school.controller;
 
 import lombok.RequiredArgsConstructor;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import sptech.school.dto.request.PagamentoRequest;
@@ -71,7 +72,7 @@ public class PagamentoController {
 
     @PutMapping("/{id}/pagar")
     public ResponseEntity<PagamentoResponse> pagar(@PathVariable Long id,
-            @RequestBody PagamentoRequest request) {
+            @RequestBody @Valid PagamentoRequest request) {
 
         PagamentoResponse response = pagamentoService.pagar(id, request.getFormaPagamento());
 

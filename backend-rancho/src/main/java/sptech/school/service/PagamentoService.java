@@ -178,20 +178,7 @@ public class PagamentoService {
     public List<PagamentoResponse> listarPendentes(String setor) {
         log.info("Listando pagamentos pendentes. Setor: {}", setor == null ? "TODOS" : setor);
 
-        Pagamento ultimoPagamento = pagamentoRepository
-                .findTopByOrderByIdDesc()
-                .orElse(null);
-
-        if (ultimoPagamento == null) {
-            return List.of();
-        }
-
-        LocalDate inicio = ultimoPagamento.getPeriodoInicio();
-        LocalDate fim = ultimoPagamento.getPeriodoFim();
-
-        log.info("Buscando pendentes no período {} até {}. Setor: {}", inicio, fim, setor == null ? "TODOS" : setor);
-
-        List<Pagamento> pagamentos = pagamentoRepository.buscarPendentes(inicio, fim, setor);
+        List<Pagamento> pagamentos = pagamentoRepository.buscarTodosPendentes(setor);
 
         log.info("Pagamentos pendentes encontrados: {}", pagamentos.size());
 
