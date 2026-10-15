@@ -18,7 +18,6 @@ public class FuncionarioResponse {
     private String chavePix;
     private String setor;
     private Long setorId;
-    private String cep;
     private BigDecimal valorDiaria;
     private Boolean ajudaTransporte;
     private StatusFuncionario status;
