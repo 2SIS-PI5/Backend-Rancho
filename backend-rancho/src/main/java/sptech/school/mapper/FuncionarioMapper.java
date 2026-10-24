@@ -5,12 +5,10 @@ import sptech.school.dto.response.FuncionarioResponse;
 import sptech.school.entity.EnderecoFuncionario;
 import sptech.school.entity.Funcionario;
 import sptech.school.entity.Setor;
-import sptech.school.entity.EnderecoFuncionario;
 
 public class FuncionarioMapper {
 
     public static Funcionario toEntity(FuncionarioRequest request, Setor setor) {
-
         Funcionario funcionario = new Funcionario();
         funcionario.setNome(request.getNome());
         funcionario.setTelefone(request.getTelefone());
@@ -18,28 +16,21 @@ public class FuncionarioMapper {
         funcionario.setChavePix(request.getChavePix());
         funcionario.setValorDiaria(request.getValorDiaria());
         funcionario.setAjudaTransporte(request.getAjudaTransporte());
-
         return funcionario;
     }
-
 
     public static FuncionarioResponse toResponse(Funcionario funcionario) {
         return toResponse(funcionario, null);
     }
 
-
     public static FuncionarioResponse toResponse(Funcionario funcionario, EnderecoFuncionario endereco) {
-
         FuncionarioResponse response = new FuncionarioResponse();
-
         response.setId(funcionario.getId());
         response.setNome(funcionario.getNome());
         response.setTelefone(funcionario.getTelefone());
-
         if (endereco != null) {
             response.setCep(endereco.getCep());
         }
-
         response.setChavePix(funcionario.getChavePix());
         response.setSetor(funcionario.getSetor().getNome());
         response.setSetorId(funcionario.getSetor().getId());
@@ -47,7 +38,6 @@ public class FuncionarioMapper {
         response.setAjudaTransporte(funcionario.getAjudaTransporte());
         response.setStatus(funcionario.getStatus());
         response.setCriadoEm(funcionario.getCriadoEm());
-
         return response;
     }
 }
