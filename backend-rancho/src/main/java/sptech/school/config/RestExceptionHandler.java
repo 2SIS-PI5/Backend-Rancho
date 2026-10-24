@@ -36,6 +36,11 @@ public class RestExceptionHandler {
         return ResponseEntity.status(status).body(Map.of("message", message));
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> handleIllegalArgument(IllegalArgumentException exception) {
+        return ResponseEntity.badRequest().body(Map.of("message", exception.getMessage()));
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleDataIntegrityViolation() {
         return ResponseEntity.status(HttpStatus.CONFLICT)

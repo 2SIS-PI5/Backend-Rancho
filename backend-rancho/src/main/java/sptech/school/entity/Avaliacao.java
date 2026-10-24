@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "avaliacoes")
@@ -25,7 +26,13 @@ public class Avaliacao {
     @Column(nullable = false)
     private Integer nota;
 
-    @Column(nullable = false, length = 255)
+    @Column(length = 255)
     private String descricao;
-}
 
+    private LocalDateTime criadoEm;
+
+    @PrePersist
+    void aoPersistir() {
+        if (criadoEm == null) criadoEm = LocalDateTime.now();
+    }
+}

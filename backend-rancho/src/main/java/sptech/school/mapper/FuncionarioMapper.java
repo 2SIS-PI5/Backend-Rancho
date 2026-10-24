@@ -5,7 +5,6 @@ import sptech.school.dto.response.FuncionarioResponse;
 import sptech.school.entity.Funcionario;
 import sptech.school.entity.Setor;
 import sptech.school.entity.EnderecoFuncionario;
-import java.math.RoundingMode;
 
 public class FuncionarioMapper {
 
@@ -28,12 +27,6 @@ public class FuncionarioMapper {
     }
 
     public static FuncionarioResponse toResponse(Funcionario funcionario, EnderecoFuncionario endereco) {
-        return toResponse(funcionario, endereco, null, 0L);
-        }
-
-        public static FuncionarioResponse toResponse(Funcionario funcionario, EnderecoFuncionario endereco,
-            Double mediaAvaliacoes, Long quantidadeAvaliacoes) {
-
         FuncionarioResponse response = new FuncionarioResponse();
 
         response.setId(funcionario.getId());
@@ -49,10 +42,6 @@ public class FuncionarioMapper {
         response.setAjudaTransporte(funcionario.getAjudaTransporte());
         response.setStatus(funcionario.getStatus());
         response.setCriadoEm(funcionario.getCriadoEm());
-        response.setMediaAvaliacoes(mediaAvaliacoes == null ? null :
-            java.math.BigDecimal.valueOf(mediaAvaliacoes).setScale(1, RoundingMode.HALF_UP).doubleValue());
-        response.setQuantidadeAvaliacoes(quantidadeAvaliacoes == null ? 0L : quantidadeAvaliacoes);
-
         return response;
     }
 }
