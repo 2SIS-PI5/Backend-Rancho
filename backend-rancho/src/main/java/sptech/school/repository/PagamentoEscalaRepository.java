@@ -11,7 +11,6 @@ public interface PagamentoEscalaRepository extends JpaRepository<PagamentoEscala
 
     boolean existsByEscalaFuncionarioId(Long escalaFuncionarioId);
 
-    boolean existsByEscalaFuncionarioEscalaId(Long escalaId);
     @Query("""
          SELECT ef FROM EscalaFuncionario ef
          WHERE NOT EXISTS (
@@ -23,4 +22,5 @@ public interface PagamentoEscalaRepository extends JpaRepository<PagamentoEscala
     """)
     List<EscalaFuncionario> findEscalasAindaNaoPagas();
 
+    boolean existsByEscalaFuncionarioEscalaId(Long escalaId);
 }

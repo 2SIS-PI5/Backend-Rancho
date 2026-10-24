@@ -27,6 +27,7 @@ public class PagamentoMapper {
         response.setFormaPagamento(pagamento.getFormaPagamento());
         response.setDataPagamento(pagamento.getDataPagamento());
         response.setStatus(pagamento.getStatus());
+        response.setPeriodoInicio(pagamento.getPeriodoInicio());
 
         return response;
     }

@@ -2,6 +2,7 @@ package sptech.school.mapper;
 
 import sptech.school.dto.request.FuncionarioRequest;
 import sptech.school.dto.response.FuncionarioResponse;
+import sptech.school.entity.EnderecoFuncionario;
 import sptech.school.entity.Funcionario;
 import sptech.school.entity.Setor;
 import sptech.school.entity.EnderecoFuncionario;
@@ -26,22 +27,27 @@ public class FuncionarioMapper {
         return toResponse(funcionario, null);
     }
 
+
     public static FuncionarioResponse toResponse(Funcionario funcionario, EnderecoFuncionario endereco) {
+
         FuncionarioResponse response = new FuncionarioResponse();
 
         response.setId(funcionario.getId());
         response.setNome(funcionario.getNome());
         response.setTelefone(funcionario.getTelefone());
-        response.setChavePix(funcionario.getChavePix());
-        response.setSetor(funcionario.getSetor().getNome());
-        response.setSetorId(funcionario.getSetor().getId());
+
         if (endereco != null) {
             response.setCep(endereco.getCep());
         }
+
+        response.setChavePix(funcionario.getChavePix());
+        response.setSetor(funcionario.getSetor().getNome());
+        response.setSetorId(funcionario.getSetor().getId());
         response.setValorDiaria(funcionario.getValorDiaria());
         response.setAjudaTransporte(funcionario.getAjudaTransporte());
         response.setStatus(funcionario.getStatus());
         response.setCriadoEm(funcionario.getCriadoEm());
+
         return response;
     }
 }

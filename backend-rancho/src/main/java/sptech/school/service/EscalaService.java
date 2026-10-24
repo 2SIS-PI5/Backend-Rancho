@@ -1,4 +1,5 @@
 package sptech.school.service;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -14,11 +15,11 @@ import sptech.school.repository.EscalaFuncionarioRepository;
 import sptech.school.repository.EscalaRepository;
 import sptech.school.repository.FuncionarioRepository;
 import sptech.school.repository.PagamentoEscalaRepository;
+
 import java.util.List;
-import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.HashMap;
 import java.util.Set;
 
 @Service
@@ -28,30 +29,43 @@ public class EscalaService {
 
     private final EscalaRepository escalaRepository;
     private final EscalaFuncionarioRepository escalaFuncionarioRepository;
-        private final PagamentoEscalaRepository pagamentoEscalaRepository;
+    private final PagamentoEscalaRepository pagamentoEscalaRepository;
     private final FuncionarioRepository funcionarioRepository;
     private final EscalaMapper escalaMapper;
 
     @Transactional
     public EscalaResponse criar(EscalaRequest request) {
-        log.info("Iniciando criação da escala. data={}, turno={}, funcionariosIds={}", request.getDataEscala(),
-                request.getTurno(), request.getFuncionariosIds());
 
-        validarFuncionarios(request);
-        escalaRepository.findByDataEscalaAndTurno(request.getDataEscala(), request.getTurno())
-                .ifPresent(escalaExistente -> {throw new RuntimeException(
-                            "Já existe uma escala para essa data e turno.");});
+        log.info(
+                "Iniciando criação da escala. data={}, turno={}, funcionariosIds={}",
+                request.getDataEscala(),
+                request.getTurno(),
+                request.getFuncionariosIds()
+        );
+
+        escalaRepository.findByDataEscalaAndTurno(
+                request.getDataEscala(),
+                request.getTurno()
+        ).ifPresent(escalaExistente -> {
+            throw new RuntimeException(
+                    "Já existe uma escala para essa data e turno."
+            );
+        });
 
         Escala escala = escalaMapper.toEntity(request);
 
         escala = escalaRepository.save(escala);
 
-        for (Long funcionarioId : request.getFuncionariosIds()) {
+        List<Long> funcionariosIds = request.getFuncionariosIds() == null
+                ? List.of()
+                : request.getFuncionariosIds();
+
+        for (Long funcionarioId : funcionariosIds) {
+
             Funcionario funcionario = funcionarioRepository.findById(funcionarioId)
-                    .orElseThrow(() -> new RuntimeException("Funcionário não encontrado: " + funcionarioId));
-                        if (funcionario.getStatus() != sptech.school.entity.enums.StatusFuncionario.ATIVO) {
-                                throw new RuntimeException("Não é permitido incluir funcionário inativo na escala.");
-                        }
+                    .orElseThrow(() -> new RuntimeException(
+                            "Funcionário não encontrado: " + funcionarioId
+                    ));
 
             EscalaFuncionario escalaFuncionario = new EscalaFuncionario();
 
@@ -61,110 +75,168 @@ public class EscalaService {
             escalaFuncionarioRepository.save(escalaFuncionario);
         }
 
-        List<EscalaFuncionario> funcionariosEscala = escalaFuncionarioRepository
-                        .findByEscalaId(escala.getId());
+        List<EscalaFuncionario> funcionariosEscala =
+                escalaFuncionarioRepository.findByEscalaId(escala.getId());
 
-        List<EscalaFuncionarioResponse> funcionariosResponse = funcionariosEscala.stream()
+        List<EscalaFuncionarioResponse> funcionariosResponse =
+                funcionariosEscala.stream()
                         .map(escalaMapper::toFuncionarioResponse)
                         .toList();
 
-        log.info("Criação da escala concluída. escalaId={}, totalFuncionarios={}", escala.getId(),
-                funcionariosResponse.size());
+        log.info(
+                "Criação da escala concluída. escalaId={}, totalFuncionarios={}",
+                escala.getId(),
+                funcionariosResponse.size()
+        );
 
         return escalaMapper.toResponse(escala, funcionariosResponse);
     }
 
     @Transactional
     public EscalaResponse editar(Long id, EscalaRequest request) {
-        log.info("Iniciando edição da escala. escalaId={}, turno={}, funcionariosIds={}", id, request.getTurno(),
-                request.getFuncionariosIds());
 
-        Escala escala = escalaRepository.findById(id).orElseThrow(() ->
-                        new RuntimeException("Escala não encontrada: " + id));
+        log.info(
+                "Iniciando edição da escala. escalaId={}, turno={}, funcionariosIds={}",
+                id,
+                request.getTurno(),
+                request.getFuncionariosIds()
+        );
 
-                if (escalaRepository.existsByDataEscalaAndTurnoAndIdNot(request.getDataEscala(), request.getTurno(), id)) {
-                        throw new RuntimeException("Já existe uma escala para essa data e turno.");
+        Escala escala = escalaRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException(
+                        "Escala não encontrada: " + id
+                ));
+
+        if (escalaRepository.existsByDataEscalaAndTurnoAndIdNot(
+                request.getDataEscala(),
+                request.getTurno(),
+                id
+        )) {
+            throw new RuntimeException(
+                    "Já existe uma escala para essa data e turno."
+            );
+        }
+
+        Set<Long> solicitados = new HashSet<>(request.getFuncionariosIds());
+        Map<Long, Funcionario> funcionariosSolicitados = new HashMap<>();
+
+        for (Long funcionarioId : solicitados) {
+
+            Funcionario funcionario = funcionarioRepository.findById(funcionarioId)
+                    .orElseThrow(() -> new RuntimeException(
+                            "Funcionário não encontrado: " + funcionarioId
+                    ));
+
+            funcionariosSolicitados.put(funcionarioId, funcionario);
+        }
+
+        List<EscalaFuncionario> atuais =
+                escalaFuncionarioRepository.findByEscalaId(id);
+
+        Set<Long> atuaisIds = atuais.stream()
+                .map(ef -> ef.getFuncionario().getId())
+                .collect(java.util.stream.Collectors.toSet());
+
+        for (EscalaFuncionario atual : atuais) {
+
+            Long funcionarioId = atual.getFuncionario().getId();
+
+            if (!solicitados.contains(funcionarioId)) {
+
+                if (pagamentoEscalaRepository.existsByEscalaFuncionarioId(atual.getId())) {
+                    throw new RuntimeException(
+                            "Funcionário " + atual.getFuncionario().getNome()
+                                    + " já possui pagamento gerado nesta escala e não pode ser removido."
+                    );
                 }
+            }
+        }
 
-                Set<Long> solicitados = new HashSet<>(request.getFuncionariosIds());
-                Map<Long, Funcionario> funcionariosSolicitados = new HashMap<>();
-                for (Long funcionarioId : solicitados) {
-                        Funcionario funcionario = funcionarioRepository.findById(funcionarioId)
-                                        .orElseThrow(() -> new RuntimeException("Funcionário não encontrado: " + funcionarioId));
-                        if (funcionario.getStatus() != sptech.school.entity.enums.StatusFuncionario.ATIVO) {
-                                throw new RuntimeException("Não é permitido incluir funcionário inativo na escala.");
-                        }
-                        funcionariosSolicitados.put(funcionarioId, funcionario);
-                }
+        atuais.stream()
+                .filter(atual -> !solicitados.contains(atual.getFuncionario().getId()))
+                .forEach(escalaFuncionarioRepository::delete);
 
-                List<EscalaFuncionario> atuais = escalaFuncionarioRepository.findByEscalaId(id);
-                Set<Long> atuaisIds = atuais.stream()
-                                .map(funcionario -> funcionario.getFuncionario().getId())
-                                .collect(java.util.stream.Collectors.toSet());
+        for (Long funcionarioId : solicitados) {
 
-                for (EscalaFuncionario atual : atuais) {
-                        Long funcionarioId = atual.getFuncionario().getId();
-                        if (!solicitados.contains(funcionarioId)) {
-                                if (pagamentoEscalaRepository.existsByEscalaFuncionarioId(atual.getId())) {
-                                        throw new RuntimeException("Funcionário " + atual.getFuncionario().getNome()
-                                                        + " já possui pagamento gerado nesta escala e não pode ser removido.");
-                                }
-                        }
-                }
+            if (!atuaisIds.contains(funcionarioId)) {
 
-                atuais.stream()
-                                .filter(atual -> !solicitados.contains(atual.getFuncionario().getId()))
-                                .forEach(escalaFuncionarioRepository::delete);
+                EscalaFuncionario novo = new EscalaFuncionario();
+                novo.setEscala(escala);
+                novo.setFuncionario(funcionariosSolicitados.get(funcionarioId));
 
-                for (Long funcionarioId : solicitados) {
-                        if (!atuaisIds.contains(funcionarioId)) {
-                                EscalaFuncionario novo = new EscalaFuncionario();
-                                novo.setEscala(escala);
-                                novo.setFuncionario(funcionariosSolicitados.get(funcionarioId));
-                                escalaFuncionarioRepository.save(novo);
-                        }
-                }
+                escalaFuncionarioRepository.save(novo);
+            }
+        }
 
-                escala.setDataEscala(request.getDataEscala());
+        escala.setDataEscala(request.getDataEscala());
         escala.setTurno(request.getTurno());
 
-        List<EscalaFuncionario> funcionariosEscala = escalaFuncionarioRepository.findByEscalaId(id);
+        List<EscalaFuncionario> funcionariosEscala =
+                escalaFuncionarioRepository.findByEscalaId(id);
 
-        log.info("Funcionários da escala após edição. escalaId={}, quantidade={}", id, funcionariosEscala.size());
+        log.info(
+                "Funcionários da escala após edição. escalaId={}, quantidade={}",
+                id,
+                funcionariosEscala.size()
+        );
 
-        List<EscalaFuncionarioResponse> funcionariosResponse = funcionariosEscala.stream()
-                .map(escalaMapper::toFuncionarioResponse)
-                .toList();
+        List<EscalaFuncionarioResponse> funcionariosResponse =
+                funcionariosEscala.stream()
+                        .map(escalaMapper::toFuncionarioResponse)
+                        .toList();
 
-        log.info("Edição da escala concluída. escalaId={}, totalFuncionarios={}", id, funcionariosResponse.size());
+        log.info(
+                "Edição da escala concluída. escalaId={}, totalFuncionarios={}",
+                id,
+                funcionariosResponse.size()
+        );
 
         return escalaMapper.toResponse(escala, funcionariosResponse);
     }
 
-        @Transactional
-        public void excluir(Long id) {
-                Escala escala = escalaRepository.findById(id).orElseThrow(() ->
-                                new RuntimeException("Escala não encontrada: " + id));
-                if (pagamentoEscalaRepository.existsByEscalaFuncionarioEscalaId(id)) {
-                        throw new RuntimeException("A escala não pode ser removida pois possui pagamentos vinculados.");
-                }
-                escalaFuncionarioRepository.deleteAll(escalaFuncionarioRepository.findByEscalaId(id));
-                escalaRepository.delete(escala);
+    @Transactional
+    public List<EscalaResponse> listar() {
+
+        log.info("Listando todas as escalas");
+
+        List<Escala> escalas = escalaRepository.findAll();
+
+        log.info("Quantidade de escalas encontradas={}", escalas.size());
+
+        return escalas.stream()
+                .map(escala -> {
+
+                    List<EscalaFuncionarioResponse> funcionarios =
+                            escala.getFuncionarios()
+                                    .stream()
+                                    .map(escalaMapper::toFuncionarioResponse)
+                                    .toList();
+
+                    return escalaMapper.toResponse(escala, funcionarios);
+                })
+                .toList();
+    }
+
+    @Transactional
+    public void deletar(Long id) {
+
+        log.info("Iniciando exclusão da escala: {}", id);
+
+        Escala escala = escalaRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException(
+                        "Escala não encontrada: " + id
+                ));
+
+        if (pagamentoEscalaRepository.existsByEscalaFuncionarioEscalaId(id)) {
+            throw new RuntimeException(
+                    "Não é possível excluir a escala, pois existem pagamentos associados."
+            );
         }
 
-        private void validarFuncionarios(EscalaRequest request) {
-                if (new HashSet<>(request.getFuncionariosIds()).size() != request.getFuncionariosIds().size()) {
-                        throw new RuntimeException("Não é permitido repetir funcionário na escala.");
-                }
-        }
+        escalaFuncionarioRepository.deleteByEscalaId(id);
 
-        @Transactional(readOnly = true)
-        public List<EscalaResponse> listarPorPeriodo(LocalDate inicio, LocalDate fim) {
-                return escalaRepository.findByDataEscalaBetweenOrderByDataEscalaAsc(inicio, fim).stream()
-                                .map(escala -> escalaMapper.toResponse(escala,
-                                                escalaFuncionarioRepository.findByEscalaId(escala.getId()).stream()
-                                                                .map(escalaMapper::toFuncionarioResponse)
-                                                                .toList()))
-                                .toList();
-        }
+        escalaRepository.delete(escala);
+
+        log.info("Escala {} excluída!", id);
+    }
 }

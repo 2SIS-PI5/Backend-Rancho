@@ -31,15 +31,16 @@ public class PagamentoService {
 
 
     @Transactional
-    public void gerarPagamentos() {
+    public int gerarPagamentos() {
 
         log.info("Iniciando geração de pagamentos.");
 
-        List<EscalaFuncionario> escalasNaoPagas = pagamentoEscalaRepository.findEscalasAindaNaoPagas();
+        List<EscalaFuncionario> escalasNaoPagas =
+                pagamentoEscalaRepository.findEscalasAindaNaoPagas();
 
         if (escalasNaoPagas.isEmpty()) {
             log.info("Não existem escalas pendentes de pagamento.");
-            return;
+            return 0;
         }
 
         LocalDate periodoInicio = escalasNaoPagas.stream()
@@ -52,20 +53,32 @@ public class PagamentoService {
                 .max(LocalDate::compareTo)
                 .orElseThrow();
 
-        Map<Long, List<EscalaFuncionario>> escalasPorFuncionario = escalasNaoPagas.stream()
-                        .collect(Collectors.groupingBy(ef -> ef.getFuncionario().getId()));
+        Map<Long, List<EscalaFuncionario>> escalasPorFuncionario =
+                escalasNaoPagas.stream()
+                        .collect(Collectors.groupingBy(
+                                ef -> ef.getFuncionario().getId()
+                        ));
 
-        log.info("Foram encontrados {} funcionários com pagamentos pendentes.", escalasPorFuncionario.size());
+        log.info(
+                "Foram encontrados {} funcionários com pagamentos pendentes.",
+                escalasPorFuncionario.size()
+        );
 
-        for (Map.Entry<Long, List<EscalaFuncionario>> entrada : escalasPorFuncionario.entrySet()) {
+        int quantidadeGerada = 0;
+
+        for (Map.Entry<Long, List<EscalaFuncionario>> entrada
+                : escalasPorFuncionario.entrySet()) {
 
             Long funcionarioId = entrada.getKey();
 
             List<EscalaFuncionario> participacoes = entrada.getValue();
 
-            BigDecimal valorDiaria = participacoes.get(0).getFuncionario().getValorDiaria();
+            BigDecimal valorDiaria =
+                    participacoes.get(0).getFuncionario().getValorDiaria();
 
-            BigDecimal valorTotal = valorDiaria.multiply(BigDecimal.valueOf(participacoes.size()));
+            BigDecimal valorTotal = valorDiaria.multiply(
+                    BigDecimal.valueOf(participacoes.size())
+            );
 
             Pagamento pagamento = new Pagamento();
             pagamento.setPeriodoInicio(periodoInicio);
@@ -74,9 +87,6 @@ public class PagamentoService {
             pagamento.setValor(valorTotal);
 
             pagamentoRepository.save(pagamento);
-
-            log.info("Funcionário ID: {}, escalas: {}, diária: R${}, total: R${}", funcionarioId,
-                    participacoes.size(), valorDiaria, valorTotal);
 
             for (EscalaFuncionario participacao : participacoes) {
 
@@ -87,7 +97,19 @@ public class PagamentoService {
 
                 pagamentoEscalaRepository.save(pagamentoEscala);
             }
+
+            quantidadeGerada++;
+
+            log.info(
+                    "Funcionário ID: {}, escalas: {}, diária: R${}, total: R${}",
+                    funcionarioId,
+                    participacoes.size(),
+                    valorDiaria,
+                    valorTotal
+            );
         }
+
+        return quantidadeGerada;
     }
 
     @Transactional
@@ -214,4 +236,5 @@ public class PagamentoService {
 
         return pagamentoMapper.toResponseList(pagamentos);
     }
+
 }

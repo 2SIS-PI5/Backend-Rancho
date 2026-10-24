@@ -14,10 +14,10 @@ public class FuncionarioResponse {
     private Long id;
     private String nome;
     private String telefone;
+    private String cep;
     private String chavePix;
     private String setor;
     private Long setorId;
-    private String cep;
     private BigDecimal valorDiaria;
     private Boolean ajudaTransporte;
     private StatusFuncionario status;
