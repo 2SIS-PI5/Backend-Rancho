@@ -50,12 +50,22 @@ public class HistoricoService {
 
         Long quantidadeFuncionarios = funcionarios.stream().count();
 
-        return new HistoricoResumoResponse(
+        HistoricoResumoResponse resumo = new HistoricoResumoResponse(
                 custoTotalMaoObra,
                 pagoDinheiro,
                 pagoPix,
                 quantidadeFuncionarios
         );
+        BigDecimal previsto = funcionarios.stream().map(HistoricoFuncionarioResponse::getValorPrevisto)
+                .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal pago = funcionarios.stream().map(HistoricoFuncionarioResponse::getValorPago)
+                .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        resumo.setTotalPrevisto(previsto);
+        resumo.setTotalPago(pago);
+        resumo.setTotalPendente(previsto.subtract(pago).max(BigDecimal.ZERO));
+        resumo.setQuantidadePagos(funcionarios.stream().filter(f -> "PAGO".equals(f.getStatusPagamento())).count());
+        resumo.setQuantidadePendentes(funcionarios.stream().filter(f -> !"PAGO".equals(f.getStatusPagamento())).count());
+        return resumo;
     }
 
     public List<HistoricoFuncionarioResponse> buscarFuncionarios(
@@ -146,7 +156,7 @@ public class HistoricoService {
                             .map(HistoricoPagamentoResponse::getValor)
                             .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-                    return new HistoricoFuncionarioResponse(
+                    HistoricoFuncionarioResponse resposta = new HistoricoFuncionarioResponse(
                             funcionario.getId(),
                             funcionario.getNome(),
                             funcionario.getSetor().getNome(),
@@ -154,6 +164,19 @@ public class HistoricoService {
                             valorTotal,
                             pagamentosResponse
                     );
+                    BigDecimal diaria = funcionario.getValorDiaria();
+                    BigDecimal previsto = diaria.multiply(BigDecimal.valueOf(diasTrabalhados));
+                    resposta.setDatas(escalasFuncionario.stream()
+                            .map(ef -> new HistoricoDataResponse(ef.getEscala().getDataEscala(),
+                                    ef.getEscala().getTurno().name()))
+                            .distinct().toList());
+                    resposta.setValorDiaria(diaria);
+                    resposta.setValorPrevisto(previsto);
+                    resposta.setValorPago(valorTotal);
+                    resposta.setStatusPagamento(pagamentosResponse.isEmpty() ? "A_GERAR" : "PAGO");
+                    resposta.setFormaPagamento(pagamentosResponse.isEmpty() ? null :
+                            pagamentosResponse.get(0).getFormaPagamento().name());
+                    return resposta;
                 })
                 .toList();
     }

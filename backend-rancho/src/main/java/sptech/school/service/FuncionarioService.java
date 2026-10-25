@@ -20,6 +20,7 @@ import sptech.school.repository.SetorRepository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.data.domain.Sort;
 
 @Service
 @RequiredArgsConstructor
@@ -97,7 +98,7 @@ public class FuncionarioService {
 
     @Transactional(readOnly = true)
     public List<SetorResponse> buscarSetores() {
-        return setorRepository.findAll().stream()
+        return setorRepository.findAll(Sort.by(Sort.Direction.ASC, "nome")).stream()
                 .map(SetorMapper::toResponse)
                 .toList();
     }
