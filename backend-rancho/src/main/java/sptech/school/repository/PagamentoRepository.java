@@ -119,4 +119,15 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
             LocalDate inicio,
             LocalDate fim
     );
+
+        @Query("""
+        SELECT DISTINCT p
+        FROM Pagamento p
+        JOIN FETCH p.funcionario f
+        JOIN FETCH p.escalas pe
+        JOIN FETCH pe.escalaFuncionario ef
+        JOIN FETCH ef.escala e
+        WHERE e.dataEscala BETWEEN :inicio AND :fim
+        """)
+        List<Pagamento> buscarParaRelatorio(LocalDate inicio, LocalDate fim);
 }
