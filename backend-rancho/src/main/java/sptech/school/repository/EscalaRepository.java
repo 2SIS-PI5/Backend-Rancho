@@ -11,7 +11,9 @@ import java.util.Optional;
 public interface EscalaRepository extends JpaRepository<Escala, Long> {
     Optional<Escala> findByDataEscalaAndTurno(LocalDate dataEscala, Turno turno);
 
-    List<Escala> findByDataEscalaBetweenOrderByDataEscalaAsc(LocalDate inicio, LocalDate fim);
+    List<Escala> findByDataEscalaGreaterThanEqualOrderByDataEscalaAsc(
+            LocalDate dataEscala
+    );
 
     boolean existsByDataEscalaAndTurnoAndIdNot(LocalDate dataEscala, Turno turno, Long id);
 }

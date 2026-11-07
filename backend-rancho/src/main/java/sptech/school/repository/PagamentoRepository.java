@@ -51,29 +51,13 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
     Optional<Pagamento> findTopByOrderByIdDesc();
 
     @Query("""
-    SELECT p
-    FROM Pagamento p
-    WHERE p.status = 'PENDENTE'
-      AND p.periodoInicio = :inicio
-      AND p.periodoFim = :fim
-      AND (:setor IS NULL OR p.funcionario.setor.nome = :setor)
-    ORDER BY p.funcionario.nome
-    """)
-    List<Pagamento> buscarPendentes(
-            LocalDate inicio,
-            LocalDate fim,
-            String setor
-    );
-
-                @Query("""
                 SELECT p
                 FROM Pagamento p
                 WHERE p.status = 'PENDENTE'
                         AND (:setor IS NULL OR p.funcionario.setor.nome = :setor)
                 ORDER BY p.funcionario.nome
                 """)
-                List<Pagamento> buscarTodosPendentes(String setor);
-
+    List<Pagamento> buscarTodosPendentes(String setor);
 
     @Query("""
     SELECT p
@@ -118,5 +102,9 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
     List<Pagamento> buscarPagosPelasDatasTrabalhadas(
             LocalDate inicio,
             LocalDate fim
+    );
+
+    List<Pagamento> findByPeriodoInicioGreaterThanEqualOrderByPeriodoInicioAsc(
+            LocalDate periodoInicio
     );
 }

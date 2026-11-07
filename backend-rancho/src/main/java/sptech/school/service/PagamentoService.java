@@ -176,9 +176,19 @@ public class PagamentoService {
 
     @Transactional
     public List<PagamentoResponse> listarPendentes(String setor) {
-        log.info("Listando pagamentos pendentes. Setor: {}", setor == null ? "TODOS" : setor);
 
-        List<Pagamento> pagamentos = pagamentoRepository.buscarTodosPendentes(setor);
+        log.info("Listando pagamentos pendentes. Setor: {}",
+                setor == null ? "TODOS" : setor);
+
+        LocalDate hoje = LocalDate.now();
+
+        List<Pagamento> pagamentos = pagamentoRepository
+                .findByPeriodoInicioGreaterThanEqualOrderByPeriodoInicioAsc(hoje)
+                .stream()
+                .filter(p -> p.getStatus() == StatusPagamento.PENDENTE)
+                .filter(p -> setor == null ||
+                        p.getFuncionario().getSetor().getNome().equals(setor))
+                .toList();
 
         log.info("Pagamentos pendentes encontrados: {}", pagamentos.size());
 
@@ -188,23 +198,19 @@ public class PagamentoService {
 
     @Transactional
     public List<PagamentoResponse> listarPagos(String setor) {
-        log.info("Listando pagamentos realizados. Setor: {}", setor == null ? "TODOS" : setor);
 
-        Pagamento ultimoPagamento = pagamentoRepository
-                .findTopByOrderByIdDesc()
-                .orElse(null);
+        log.info("Listando pagamentos realizados. Setor: {}",
+                setor == null ? "TODOS" : setor);
 
-        if (ultimoPagamento == null) {
-            return List.of();
-        }
+        LocalDate hoje = LocalDate.now();
 
-        LocalDate inicio = ultimoPagamento.getPeriodoInicio();
-        LocalDate fim = ultimoPagamento.getPeriodoFim();
-
-        log.info("Buscando pagamentos realizados no período {} até {}. Setor: {}",
-                inicio, fim, setor == null ? "TODOS" : setor);
-
-        List<Pagamento> pagamentos = pagamentoRepository.buscarPagos(inicio, fim, setor);
+        List<Pagamento> pagamentos = pagamentoRepository
+                .findByPeriodoInicioGreaterThanEqualOrderByPeriodoInicioAsc(hoje)
+                .stream()
+                .filter(p -> p.getStatus() == StatusPagamento.PAGO)
+                .filter(p -> setor == null ||
+                        p.getFuncionario().getSetor().getNome().equals(setor))
+                .toList();
 
         log.info("Pagamentos realizados encontrados: {}", pagamentos.size());
 
@@ -214,23 +220,18 @@ public class PagamentoService {
 
     @Transactional
     public List<PagamentoResponse> listarTodos(String setor) {
-        log.info("Listando todos os pagamentos. Setor: {}", setor == null ? "TODOS" : setor);
 
-        Pagamento ultimoPagamento = pagamentoRepository
-                .findTopByOrderByIdDesc()
-                .orElse(null);
+        log.info("Listando todos os pagamentos. Setor: {}",
+                setor == null ? "TODOS" : setor);
 
-        if (ultimoPagamento == null) {
-            return List.of();
-        }
+        LocalDate hoje = LocalDate.now();
 
-        LocalDate inicio = ultimoPagamento.getPeriodoInicio();
-        LocalDate fim = ultimoPagamento.getPeriodoFim();
-
-        log.info("Buscando todos os pagamentos no período {} até {}. Setor: {}",
-                inicio, fim, setor == null ? "TODOS" : setor);
-
-        List<Pagamento> pagamentos = pagamentoRepository.buscarTodos(inicio, fim, setor);
+        List<Pagamento> pagamentos = pagamentoRepository
+                .findByPeriodoInicioGreaterThanEqualOrderByPeriodoInicioAsc(hoje)
+                .stream()
+                .filter(p -> setor == null ||
+                        p.getFuncionario().getSetor().getNome().equals(setor))
+                .toList();
 
         log.info("Total de pagamentos encontrados: {}", pagamentos.size());
 

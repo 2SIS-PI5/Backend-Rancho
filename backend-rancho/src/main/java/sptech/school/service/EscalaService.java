@@ -16,6 +16,7 @@ import sptech.school.repository.EscalaRepository;
 import sptech.school.repository.FuncionarioRepository;
 import sptech.school.repository.PagamentoEscalaRepository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.HashSet;
 import java.util.Map;
@@ -197,9 +198,12 @@ public class EscalaService {
     @Transactional
     public List<EscalaResponse> listar() {
 
-        log.info("Listando todas as escalas");
+        log.info("Listando escalas futuras");
 
-        List<Escala> escalas = escalaRepository.findAll();
+        LocalDate hoje = LocalDate.now();
+
+        List<Escala> escalas =
+                escalaRepository.findByDataEscalaGreaterThanEqualOrderByDataEscalaAsc(hoje);
 
         log.info("Quantidade de escalas encontradas={}", escalas.size());
 
