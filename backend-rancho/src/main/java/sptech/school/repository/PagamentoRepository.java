@@ -51,45 +51,6 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
     Optional<Pagamento> findTopByOrderByIdDesc();
 
     @Query("""
-                SELECT p
-                FROM Pagamento p
-                WHERE p.status = 'PENDENTE'
-                        AND (:setor IS NULL OR p.funcionario.setor.nome = :setor)
-                ORDER BY p.funcionario.nome
-                """)
-    List<Pagamento> buscarTodosPendentes(String setor);
-
-    @Query("""
-    SELECT p
-    FROM Pagamento p
-    WHERE p.status = 'PAGO'
-      AND p.periodoInicio = :inicio
-      AND p.periodoFim = :fim
-      AND (:setor IS NULL OR p.funcionario.setor.nome = :setor)
-    ORDER BY p.funcionario.nome
-    """)
-    List<Pagamento> buscarPagos(
-            LocalDate inicio,
-            LocalDate fim,
-            String setor
-    );
-
-
-    @Query("""
-    SELECT p
-    FROM Pagamento p
-    WHERE p.periodoInicio = :inicio
-      AND p.periodoFim = :fim
-      AND (:setor IS NULL OR p.funcionario.setor.nome = :setor)
-    ORDER BY p.funcionario.nome
-    """)
-    List<Pagamento> buscarTodos(
-            LocalDate inicio,
-            LocalDate fim,
-            String setor
-    );
-
-    @Query("""
     SELECT DISTINCT p
     FROM Pagamento p
     JOIN FETCH p.funcionario f
@@ -107,4 +68,15 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
     List<Pagamento> findByPeriodoInicioGreaterThanEqualOrderByPeriodoInicioAsc(
             LocalDate periodoInicio
     );
+
+    @Query("""
+        SELECT DISTINCT p
+        FROM Pagamento p
+        JOIN FETCH p.funcionario f
+        JOIN FETCH p.escalas pe
+        JOIN FETCH pe.escalaFuncionario ef
+        JOIN FETCH ef.escala e
+        WHERE e.dataEscala BETWEEN :inicio AND :fim
+        """)
+    List<Pagamento> buscarParaRelatorio(LocalDate inicio, LocalDate fim);
 }

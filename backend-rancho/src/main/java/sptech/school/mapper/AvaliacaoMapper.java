@@ -8,6 +8,7 @@ import sptech.school.entity.Funcionario;
 
 import java.util.List;
 import java.math.RoundingMode;
+import sptech.school.dto.response.AvaliacaoDetalheResponse;
 
 
 public class AvaliacaoMapper {
@@ -28,7 +29,8 @@ public class AvaliacaoMapper {
 
         Avaliacao avaliacao = new Avaliacao();
 
-        avaliacao.setDescricao(request.getDescricao());
+        String descricao = request.getDescricao();
+        avaliacao.setDescricao(descricao == null || descricao.isBlank() ? null : descricao.trim());
         avaliacao.setNota(request.getNota());
         avaliacao.setFuncionario(funcionario);
 
@@ -47,9 +49,9 @@ public class AvaliacaoMapper {
         }
 
         public static AvaliacaoFuncionarioResponse toFuncionarioResponse(Funcionario funcionario,
-            Double mediaAvaliacoes, Long quantidadeAvaliacoes) {
+                Double mediaAvaliacoes, Long quantidadeAvaliacoes) {
 
-        AvaliacaoFuncionarioResponse response = new AvaliacaoFuncionarioResponse();
+            AvaliacaoFuncionarioResponse response = new AvaliacaoFuncionarioResponse();
 
         response.setFuncionarioId(funcionario.getId());
         response.setNome(funcionario.getNome());
@@ -57,7 +59,15 @@ public class AvaliacaoMapper {
         response.setMediaAvaliacoes(mediaAvaliacoes == null ? 0.0 :
             java.math.BigDecimal.valueOf(mediaAvaliacoes).setScale(1, RoundingMode.HALF_UP).doubleValue());
         response.setQuantidadeAvaliacoes(quantidadeAvaliacoes == null ? 0L : quantidadeAvaliacoes);
+        return response;
+    }
 
+    public static AvaliacaoDetalheResponse toDetalheResponse(Avaliacao avaliacao) {
+        AvaliacaoDetalheResponse response = new AvaliacaoDetalheResponse();
+        response.setId(avaliacao.getId());
+        response.setNota(avaliacao.getNota());
+        response.setDescricao(avaliacao.getDescricao());
+        response.setCriadoEm(avaliacao.getCriadoEm());
         return response;
     }
 }

@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.*;
 import sptech.school.dto.request.AvaliacaoRequest;
 import sptech.school.dto.response.AvaliacaoFuncionarioResponse;
 import sptech.school.dto.response.AvaliacaoResponse;
+import sptech.school.dto.response.AvaliacaoDetalheResponse;
+import sptech.school.dto.response.AvaliacoesDetalheResponse;
 import sptech.school.service.AvaliacaoService;
 
 import java.util.List;
@@ -30,6 +32,13 @@ public class AvaliacaoController {
     public ResponseEntity<List<AvaliacaoFuncionarioResponse>> listar(@RequestParam(required = false) String nome) {
 
         return ResponseEntity.ok(avaliacaoService.listar(nome));
+    }
+
+    @GetMapping("/{funcionarioId}")
+    public ResponseEntity<AvaliacoesDetalheResponse> listarDetalhes(@PathVariable Long funcionarioId,
+            @RequestParam(required = false) Integer nota,
+            @RequestParam(defaultValue = "false") boolean comComentarios) {
+        return ResponseEntity.ok(avaliacaoService.listarDetalhes(funcionarioId, nota, comComentarios));
     }
 
 }

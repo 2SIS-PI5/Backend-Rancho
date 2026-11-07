@@ -22,6 +22,4 @@ public class FuncionarioResponse {
     private Boolean ajudaTransporte;
     private StatusFuncionario status;
     private LocalDateTime criadoEm;
-    private Double mediaAvaliacoes;
-    private Long quantidadeAvaliacoes;
 }

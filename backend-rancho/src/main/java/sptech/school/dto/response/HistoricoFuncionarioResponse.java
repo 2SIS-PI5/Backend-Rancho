@@ -17,4 +17,21 @@ public class HistoricoFuncionarioResponse {
     private Integer diasTrabalhados;
     private BigDecimal valorTotal;
     private List<HistoricoPagamentoResponse> pagamentos;
+    private List<HistoricoDataResponse> datas;
+    private BigDecimal valorDiaria;
+    private BigDecimal valorPrevisto;
+    private BigDecimal valorPago;
+    private String formaPagamento;
+    private String statusPagamento;
+
+    public HistoricoFuncionarioResponse(Long funcionarioId, String nome, String setor,
+            Integer diasTrabalhados, BigDecimal valorTotal,
+            List<HistoricoPagamentoResponse> pagamentos) {
+        this.funcionarioId = funcionarioId;
+        this.nome = nome;
+        this.setor = setor;
+        this.diasTrabalhados = diasTrabalhados;
+        this.valorTotal = valorTotal;
+        this.pagamentos = pagamentos;
+    }
 }
