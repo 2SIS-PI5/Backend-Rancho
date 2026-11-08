@@ -26,4 +26,7 @@ public interface EscalaFuncionarioRepository
     );
 
     void deleteByEscalaId(Long escalaId);
+
+    @Query("SELECT MIN(ef.escala.dataEscala) FROM EscalaFuncionario ef")
+    LocalDate menorDataEscala();
 }

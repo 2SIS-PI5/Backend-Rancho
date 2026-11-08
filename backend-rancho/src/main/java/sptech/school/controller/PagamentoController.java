@@ -13,6 +13,7 @@ import sptech.school.service.PagamentoService;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/pagamento")
@@ -22,21 +23,17 @@ public class PagamentoController {
     private final PagamentoService pagamentoService;
 
     @PostMapping("/gerar")
-    public ResponseEntity<Map<String, Object>> gerarPagamentos() {
-
-        int quantidadeGerada = pagamentoService.gerarPagamentos();
-
-        Map<String, Object> resposta = new HashMap<>();
-
-        resposta.put("quantidadeGerada", quantidadeGerada);
-
-        return ResponseEntity.ok(resposta);
+    public ResponseEntity<Map<String, Object>> gerarPagamentos(
+            @RequestParam(required = false) LocalDate inicio) {
+        return ResponseEntity.ok(pagamentoService.gerarPagamentos(inicio));
     }
 
     @GetMapping
-    public ResponseEntity<List<PagamentoResponse>> listarTodos(@RequestParam(required = false) String setor) {
+    public ResponseEntity<List<PagamentoResponse>> listarTodos(
+            @RequestParam(required = false) String setor,
+            @RequestParam(required = false) LocalDate inicio) {
 
-        List<PagamentoResponse> pagamentos = pagamentoService.listarTodos(setor);
+        List<PagamentoResponse> pagamentos = pagamentoService.listarTodos(setor, inicio);
 
         return ResponseEntity.ok(pagamentos);
     }
@@ -44,9 +41,10 @@ public class PagamentoController {
 
     @GetMapping("/pendentes")
     public ResponseEntity<List<PagamentoResponse>> listarPendentes(
-            @RequestParam(required = false) String setor) {
+            @RequestParam(required = false) String setor,
+            @RequestParam(required = false) LocalDate inicio) {
 
-        List<PagamentoResponse> pagamentos = pagamentoService.listarPendentes(setor);
+        List<PagamentoResponse> pagamentos = pagamentoService.listarPendentes(setor, inicio);
 
         return ResponseEntity.ok(pagamentos);
     }
@@ -54,18 +52,20 @@ public class PagamentoController {
 
     @GetMapping("/pagos")
     public ResponseEntity<List<PagamentoResponse>> listarPagos(
-            @RequestParam(required = false) String setor) {
+            @RequestParam(required = false) String setor,
+            @RequestParam(required = false) LocalDate inicio) {
 
-        List<PagamentoResponse> pagamentos = pagamentoService.listarPagos(setor);
+        List<PagamentoResponse> pagamentos = pagamentoService.listarPagos(setor, inicio);
 
         return ResponseEntity.ok(pagamentos);
     }
 
 
     @GetMapping("/resumo")
-    public ResponseEntity<PagamentoResumoResponse> resumoPeriodo() {
+    public ResponseEntity<PagamentoResumoResponse> resumoPeriodo(
+            @RequestParam(required = false) LocalDate inicio) {
 
-        PagamentoResumoResponse response = pagamentoService.resumoPeriodo();
+        PagamentoResumoResponse response = pagamentoService.resumoPeriodo(inicio);
 
         return ResponseEntity.ok(response);
     }

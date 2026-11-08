@@ -14,4 +14,17 @@ public class PagamentoResumoResponse {
     private BigDecimal totalPagoDinheiro;
     private BigDecimal totalPagoPix;
     private BigDecimal custoTotalMO;
+    private LocalDate semanaAtualInicio;
+    private LocalDate primeiraSemanaInicio;
+    private long escalasSemPagamento;
+    private OutrasSemanas outrasSemanas = new OutrasSemanas();
+
+    @Getter
+    @Setter
+    public static class OutrasSemanas {
+        private long pendentesQuantidade;
+        private BigDecimal pendentesValor = BigDecimal.ZERO;
+        private long aGerarQuantidade;
+        private LocalDate semanaMaisAntigaInicio;
+    }
 }

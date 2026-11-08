@@ -1,6 +1,6 @@
 package sptech.school.service;
 
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -13,7 +13,9 @@ import sptech.school.entity.enums.StatusPagamento;
 import sptech.school.mapper.PagamentoMapper;
 import sptech.school.repository.PagamentoEscalaRepository;
 import sptech.school.repository.PagamentoRepository;
+import sptech.school.repository.EscalaFuncionarioRepository;
 import sptech.school.entity.Pagamento;
+import sptech.school.util.PeriodoPagamentoResolver;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -28,30 +30,25 @@ public class PagamentoService {
     private final PagamentoRepository pagamentoRepository;
     private final PagamentoEscalaRepository pagamentoEscalaRepository;
     private final PagamentoMapper pagamentoMapper;
+    private final EscalaFuncionarioRepository escalaFuncionarioRepository;
 
 
     @Transactional
-    public int gerarPagamentos() {
+    public Map<String, Object> gerarPagamentos(LocalDate inicioSolicitado) {
 
         log.info("Iniciando geração de pagamentos.");
 
-        List<EscalaFuncionario> escalasNaoPagas =
-                pagamentoEscalaRepository.findEscalasAindaNaoPagas();
-
-        if (escalasNaoPagas.isEmpty()) {
-            log.info("Não existem escalas pendentes de pagamento.");
-            return 0;
+        PeriodoPagamentoResolver.Semana semana = PeriodoPagamentoResolver.semanaDe(
+                inicioSolicitado == null ? LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")) : inicioSolicitado);
+        if (PeriodoPagamentoResolver.ehFutura(semana.inicio())) {
+            throw new IllegalArgumentException("Não é possível gerar pagamentos de semanas futuras.");
         }
+        LocalDate hoje = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
+        List<EscalaFuncionario> escalasNaoPagas = pagamentoEscalaRepository
+                .findEscalasSemPagamento(semana.inicio(), semana.fim(), hoje);
 
-        LocalDate periodoInicio = escalasNaoPagas.stream()
-                .map(ef -> ef.getEscala().getDataEscala())
-                .min(LocalDate::compareTo)
-                .orElseThrow();
-
-        LocalDate periodoFim = escalasNaoPagas.stream()
-                .map(ef -> ef.getEscala().getDataEscala())
-                .max(LocalDate::compareTo)
-                .orElseThrow();
+        int jaExistentes = pagamentoRepository.buscarDaSemana(
+                semana.inicio(), semana.fim(), null, null).size();
 
         Map<Long, List<EscalaFuncionario>> escalasPorFuncionario =
                 escalasNaoPagas.stream()
@@ -81,8 +78,8 @@ public class PagamentoService {
             );
 
             Pagamento pagamento = new Pagamento();
-            pagamento.setPeriodoInicio(periodoInicio);
-            pagamento.setPeriodoFim(periodoFim);
+            pagamento.setPeriodoInicio(semana.inicio());
+            pagamento.setPeriodoFim(semana.fim());
             pagamento.setFuncionario(participacoes.get(0).getFuncionario());
             pagamento.setValor(valorTotal);
 
@@ -109,7 +106,8 @@ public class PagamentoService {
             );
         }
 
-        return quantidadeGerada;
+        return Map.of("quantidadeGerada", quantidadeGerada,
+                "geradas", quantidadeGerada, "jaExistentes", jaExistentes);
     }
 
     @Transactional
@@ -140,25 +138,16 @@ public class PagamentoService {
         return pagamentoMapper.toResponse(pagamento);
     }
 
-    @Transactional
-    public PagamentoResumoResponse resumoPeriodo() {
+    @Transactional(readOnly = true)
+    public PagamentoResumoResponse resumoPeriodo(LocalDate inicioSolicitado) {
 
         log.info("Iniciando consulta do resumo do período.");
-
-        Pagamento ultimoPagamento = pagamentoRepository.findTopByOrderByIdDesc().orElse(null);
-
-        if (ultimoPagamento == null) {
-
-            return pagamentoMapper.toResumoResponse(
-                    BigDecimal.ZERO,
-                    BigDecimal.ZERO,
-                    BigDecimal.ZERO,
-                    null
-            );
-        }
-
-        LocalDate inicio = ultimoPagamento.getPeriodoInicio();
-        LocalDate fim = ultimoPagamento.getPeriodoFim();
+        PeriodoPagamentoResolver.Semana semana = PeriodoPagamentoResolver.semanaDe(
+                inicioSolicitado == null ? PeriodoPagamentoResolver.semanaAtual().inicio() : inicioSolicitado);
+        LocalDate inicio = semana.inicio();
+        LocalDate fim = semana.fim();
+        LocalDate hoje = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
+        PeriodoPagamentoResolver.Semana atual = PeriodoPagamentoResolver.semanaAtual();
 
         log.info("Período utilizado no resumo: {} até {}", inicio, fim);
 
@@ -171,24 +160,42 @@ public class PagamentoService {
         log.info("Resumo calculado. PIX: {}, Dinheiro: {}, Custo total M.O.: {}", totalPagoPix,
                 totalPagoDinheiro, custoTotalMO);
 
-        return pagamentoMapper.toResumoResponse(totalPagoPix, totalPagoDinheiro, custoTotalMO, ultimoPagamento);
+        PagamentoResumoResponse response = pagamentoMapper.toResumoResponse(
+                totalPagoPix, totalPagoDinheiro, custoTotalMO, null);
+        response.setInicio(inicio);
+        response.setFim(fim);
+        response.setSemanaAtualInicio(atual.inicio());
+        LocalDate primeira = escalaFuncionarioRepository.menorDataEscala();
+        LocalDate menorPagamento = pagamentoRepository.menorPeriodoInicio();
+        if (menorPagamento != null && (primeira == null || menorPagamento.isBefore(primeira))) primeira = menorPagamento;
+        response.setPrimeiraSemanaInicio(primeira == null
+                ? atual.inicio() : PeriodoPagamentoResolver.semanaDe(primeira).inicio());
+        response.setEscalasSemPagamento(pagamentoEscalaRepository
+                .findEscalasSemPagamento(inicio, fim, hoje).size());
+        PagamentoResumoResponse.OutrasSemanas outras = new PagamentoResumoResponse.OutrasSemanas();
+        outras.setPendentesQuantidade(pagamentoRepository.countPendentesAntes(inicio, atual.fim()));
+        outras.setPendentesValor(pagamentoRepository.somarPendentesAntes(inicio, atual.fim()));
+        outras.setAGerarQuantidade(pagamentoEscalaRepository.countEscalasSemPagamentoDepois(fim, hoje));
+        LocalDate antigaPendente = pagamentoRepository.menorPendenteAntes(inicio, atual.fim());
+        LocalDate antigaEscala = pagamentoEscalaRepository.menorEscalaSemPagamento(hoje);
+        LocalDate antiga = antigaPendente;
+        if (antigaEscala != null && (antiga == null || antigaEscala.isBefore(antiga))) antiga = antigaEscala;
+        if (antiga != null && antiga.isBefore(inicio)) outras.setSemanaMaisAntigaInicio(
+                PeriodoPagamentoResolver.semanaDe(antiga).inicio());
+        response.setOutrasSemanas(outras);
+        return response;
     }
 
-    @Transactional
-    public List<PagamentoResponse> listarPendentes(String setor) {
+    @Transactional(readOnly = true)
+    public List<PagamentoResponse> listarPendentes(String setor, LocalDate inicioSolicitado) {
 
         log.info("Listando pagamentos pendentes. Setor: {}",
                 setor == null ? "TODOS" : setor);
 
-        LocalDate hoje = LocalDate.now();
-
-        List<Pagamento> pagamentos = pagamentoRepository
-                .findByPeriodoInicioGreaterThanEqualOrderByPeriodoInicioAsc(hoje)
-                .stream()
-                .filter(p -> p.getStatus() == StatusPagamento.PENDENTE)
-                .filter(p -> setor == null ||
-                        p.getFuncionario().getSetor().getNome().equals(setor))
-                .toList();
+        PeriodoPagamentoResolver.Semana semana = PeriodoPagamentoResolver.semanaDe(
+                inicioSolicitado == null ? PeriodoPagamentoResolver.semanaAtual().inicio() : inicioSolicitado);
+        List<Pagamento> pagamentos = pagamentoRepository.buscarDaSemana(
+                semana.inicio(), semana.fim(), StatusPagamento.PENDENTE, setor);
 
         log.info("Pagamentos pendentes encontrados: {}", pagamentos.size());
 
@@ -196,21 +203,16 @@ public class PagamentoService {
     }
 
 
-    @Transactional
-    public List<PagamentoResponse> listarPagos(String setor) {
+    @Transactional(readOnly = true)
+    public List<PagamentoResponse> listarPagos(String setor, LocalDate inicioSolicitado) {
 
         log.info("Listando pagamentos realizados. Setor: {}",
                 setor == null ? "TODOS" : setor);
 
-        LocalDate hoje = LocalDate.now();
-
-        List<Pagamento> pagamentos = pagamentoRepository
-                .findByPeriodoInicioGreaterThanEqualOrderByPeriodoInicioAsc(hoje)
-                .stream()
-                .filter(p -> p.getStatus() == StatusPagamento.PAGO)
-                .filter(p -> setor == null ||
-                        p.getFuncionario().getSetor().getNome().equals(setor))
-                .toList();
+        PeriodoPagamentoResolver.Semana semana = PeriodoPagamentoResolver.semanaDe(
+                inicioSolicitado == null ? PeriodoPagamentoResolver.semanaAtual().inicio() : inicioSolicitado);
+        List<Pagamento> pagamentos = pagamentoRepository.buscarDaSemana(
+                semana.inicio(), semana.fim(), StatusPagamento.PAGO, setor);
 
         log.info("Pagamentos realizados encontrados: {}", pagamentos.size());
 
@@ -218,20 +220,16 @@ public class PagamentoService {
     }
 
 
-    @Transactional
-    public List<PagamentoResponse> listarTodos(String setor) {
+    @Transactional(readOnly = true)
+    public List<PagamentoResponse> listarTodos(String setor, LocalDate inicioSolicitado) {
 
         log.info("Listando todos os pagamentos. Setor: {}",
                 setor == null ? "TODOS" : setor);
 
-        LocalDate hoje = LocalDate.now();
-
-        List<Pagamento> pagamentos = pagamentoRepository
-                .findByPeriodoInicioGreaterThanEqualOrderByPeriodoInicioAsc(hoje)
-                .stream()
-                .filter(p -> setor == null ||
-                        p.getFuncionario().getSetor().getNome().equals(setor))
-                .toList();
+        PeriodoPagamentoResolver.Semana semana = PeriodoPagamentoResolver.semanaDe(
+                inicioSolicitado == null ? PeriodoPagamentoResolver.semanaAtual().inicio() : inicioSolicitado);
+        List<Pagamento> pagamentos = pagamentoRepository.buscarDaSemana(
+                semana.inicio(), semana.fim(), null, setor);
 
         log.info("Total de pagamentos encontrados: {}", pagamentos.size());
 
