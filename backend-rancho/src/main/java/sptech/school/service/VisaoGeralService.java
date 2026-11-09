@@ -62,11 +62,11 @@ public class VisaoGeralService {
                 new ArrayList<>();
 
         String[] diasDaSemana = {
-                "Segunda-feira",
-                "Terça-feira",
-                "Quarta-feira",
-                "Quinta-feira",
-                "Sexta-feira",
+                "Segunda",
+                "Terça",
+                "Quarta",
+                "Quinta",
+                "Sexta",
                 "Sábado",
                 "Domingo"
         };
@@ -111,13 +111,11 @@ public class VisaoGeralService {
                     ? fim
                     : fimSemana;
 
-            String nomePeriodo = "Semana " + numeroSemana
-                    + " (" + dataInicioCalculo.format(
+            String nomePeriodo = dataInicioCalculo.format(
                     DateTimeFormatter.ofPattern("dd/MM")
-            )
-                    + " - " + dataFimCalculo.format(
+            ) + " - " + dataFimCalculo.format(
                     DateTimeFormatter.ofPattern("dd/MM")
-            ) + ")";
+            );
 
             resultados.add(criarResultado(
                     nomePeriodo,

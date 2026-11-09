@@ -2,6 +2,7 @@ package sptech.school.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import sptech.school.dto.projection.MediaAvaliacaoProjection;
 import sptech.school.entity.Avaliacao;
 import sptech.school.entity.Funcionario;
 
@@ -46,4 +47,13 @@ public interface AvaliacaoRepository extends JpaRepository<Avaliacao, Long> {
             """)
     List<ResumoAvaliacao> buscarResumoPorFuncionario();
 
+    @Query("""
+    SELECT
+        a.funcionario.id AS funcionarioId,
+        AVG(a.nota) AS media,
+        COUNT(a.id) AS quantidade
+    FROM Avaliacao a
+    GROUP BY a.funcionario.id
+""")
+    List<MediaAvaliacaoProjection> buscarMediasPorFuncionario();
 }

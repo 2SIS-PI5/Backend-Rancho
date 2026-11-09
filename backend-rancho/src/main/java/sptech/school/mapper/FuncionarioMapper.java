@@ -19,18 +19,21 @@ public class FuncionarioMapper {
         return funcionario;
     }
 
-    public static FuncionarioResponse toResponse(Funcionario funcionario) {
-        return toResponse(funcionario, null);
-    }
+    public static FuncionarioResponse toResponse(
+            Funcionario funcionario,
+            EnderecoFuncionario endereco,
+            Double mediaAvaliacao, Long quantidadeAvaliacoes) {
 
-    public static FuncionarioResponse toResponse(Funcionario funcionario, EnderecoFuncionario endereco) {
         FuncionarioResponse response = new FuncionarioResponse();
+
         response.setId(funcionario.getId());
         response.setNome(funcionario.getNome());
         response.setTelefone(funcionario.getTelefone());
+
         if (endereco != null) {
             response.setCep(endereco.getCep());
         }
+
         response.setChavePix(funcionario.getChavePix());
         response.setSetor(funcionario.getSetor().getNome());
         response.setSetorId(funcionario.getSetor().getId());
@@ -38,6 +41,10 @@ public class FuncionarioMapper {
         response.setAjudaTransporte(funcionario.getAjudaTransporte());
         response.setStatus(funcionario.getStatus());
         response.setCriadoEm(funcionario.getCriadoEm());
+
+        response.setMediaAvaliacao(mediaAvaliacao);
+        response.setQuantidadeAvaliacoes(quantidadeAvaliacoes);
+
         return response;
     }
 }

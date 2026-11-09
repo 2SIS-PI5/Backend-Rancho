@@ -24,11 +24,7 @@ public class PagamentoController {
     @PostMapping("/gerar")
     public ResponseEntity<Map<String, Object>> gerarPagamentos() {
 
-        int quantidadeGerada = pagamentoService.gerarPagamentos();
-
-        Map<String, Object> resposta = new HashMap<>();
-
-        resposta.put("quantidadeGerada", quantidadeGerada);
+        Map<String, Object> resposta = pagamentoService.gerarPagamentos();
 
         return ResponseEntity.ok(resposta);
     }
@@ -40,7 +36,6 @@ public class PagamentoController {
 
         return ResponseEntity.ok(pagamentos);
     }
-
 
     @GetMapping("/pendentes")
     public ResponseEntity<List<PagamentoResponse>> listarPendentes(
@@ -75,6 +70,14 @@ public class PagamentoController {
             @RequestBody @Valid PagamentoRequest request) {
 
         PagamentoResponse response = pagamentoService.pagar(id, request.getFormaPagamento());
+
+        return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/{id}/desfazer")
+    public ResponseEntity<PagamentoResponse> desfazer(@PathVariable Long id) {
+
+        PagamentoResponse response = pagamentoService.desfazer(id);
 
         return ResponseEntity.ok(response);
     }

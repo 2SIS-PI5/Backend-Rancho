@@ -17,19 +17,14 @@ public class SetorDataInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        Setor garcom = setorRepository.findByNomeIgnoreCase("Garçom").orElse(null);
-        if (garcom == null) {
-            garcom = setorRepository.findByNomeIgnoreCase("Garçon").orElse(null);
-            if (garcom != null) {
-                garcom.setNome("Garçom");
-                setorRepository.save(garcom);
-            }
-        }
 
-        for (String nome : List.of("Cozinha", "Salão", "Atividades", "Garçom")) {
+        for (String nome : List.of("Salão", "Cozinha", "Atividades")) {
+
             if (!setorRepository.existsByNomeIgnoreCase(nome)) {
+
                 Setor setor = new Setor();
                 setor.setNome(nome);
+
                 setorRepository.save(setor);
             }
         }

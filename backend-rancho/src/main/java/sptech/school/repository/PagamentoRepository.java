@@ -79,4 +79,24 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
         WHERE e.dataEscala BETWEEN :inicio AND :fim
         """)
     List<Pagamento> buscarParaRelatorio(LocalDate inicio, LocalDate fim);
+
+    @Query("""
+    SELECT p
+    FROM Pagamento p
+    JOIN FETCH p.funcionario f
+    WHERE p.status = 'PENDENTE'
+       OR (p.status = 'PAGO' AND p.dataPagamento >= :dataLimite)
+    ORDER BY p.periodoInicio ASC
+    """)
+    List<Pagamento> buscarPagamentosVisiveis(LocalDate dataLimite);
+
+
+    @Query("""
+    SELECT p
+    FROM Pagamento p
+    JOIN FETCH p.funcionario f
+    WHERE p.status = 'PENDENTE'
+    ORDER BY p.periodoInicio ASC
+    """)
+    List<Pagamento> buscarPagamentosPendentes();
 }

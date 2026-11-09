@@ -198,13 +198,33 @@ public class EscalaService {
     @Transactional
     public List<EscalaResponse> listar() {
 
-        log.info("Listando escalas futuras");
+        log.info("Listando escalas a partir do próximo final de semana.");
 
         LocalDate hoje = LocalDate.now();
 
-        List<Escala> escalas =
-                escalaRepository.findByDataEscalaGreaterThanEqualOrderByDataEscalaAsc(hoje);
+        LocalDate inicioBusca;
 
+        // Se hoje for domingo, mantém o sábado atual na listagem.
+        if (hoje.getDayOfWeek() == java.time.DayOfWeek.SUNDAY) {
+
+            inicioBusca = hoje.minusDays(1);
+
+        } else {
+
+            // Encontra o próximo sábado (ou o sábado de hoje).
+            int diasAteSabado =
+                    (java.time.DayOfWeek.SATURDAY.getValue()
+                            - hoje.getDayOfWeek().getValue() + 7) % 7;
+
+            inicioBusca = hoje.plusDays(diasAteSabado);
+        }
+
+        List<Escala> escalas =
+                escalaRepository.findByDataEscalaGreaterThanEqualOrderByDataEscalaAsc(
+                        inicioBusca
+                );
+
+        log.info("Data inicial da busca: {}", inicioBusca);
         log.info("Quantidade de escalas encontradas={}", escalas.size());
 
         return escalas.stream()

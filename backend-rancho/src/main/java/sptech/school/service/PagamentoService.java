@@ -29,9 +29,8 @@ public class PagamentoService {
     private final PagamentoEscalaRepository pagamentoEscalaRepository;
     private final PagamentoMapper pagamentoMapper;
 
-
     @Transactional
-    public int gerarPagamentos() {
+    public Map<String, Object> gerarPagamentos() {
 
         log.info("Iniciando geração de pagamentos.");
 
@@ -40,7 +39,11 @@ public class PagamentoService {
 
         if (escalasNaoPagas.isEmpty()) {
             log.info("Não existem escalas pendentes de pagamento.");
-            return 0;
+
+            return Map.of(
+                    "quantidadeGerada", 0,
+                    "ultimaEscalaData", ""
+            );
         }
 
         LocalDate periodoInicio = escalasNaoPagas.stream()
@@ -58,11 +61,6 @@ public class PagamentoService {
                         .collect(Collectors.groupingBy(
                                 ef -> ef.getFuncionario().getId()
                         ));
-
-        log.info(
-                "Foram encontrados {} funcionários com pagamentos pendentes.",
-                escalasPorFuncionario.size()
-        );
 
         int quantidadeGerada = 0;
 
@@ -109,7 +107,10 @@ public class PagamentoService {
             );
         }
 
-        return quantidadeGerada;
+        return Map.of(
+                "quantidadeGerada", quantidadeGerada,
+                "ultimaEscalaData", periodoFim.toString()
+        );
     }
 
     @Transactional
@@ -136,6 +137,32 @@ public class PagamentoService {
         log.info("Pagamento realizado com sucesso. ID: {}, Funcionário: {}, Valor: {}, Forma: {}",
                 pagamento.getId(), pagamento.getFuncionario().getNome(), pagamento.getValor(),
                 pagamento.getFormaPagamento());
+
+        return pagamentoMapper.toResponse(pagamento);
+    }
+
+    @Transactional
+    public PagamentoResponse desfazer(Long pagamentoId) {
+        log.info("Desfazendo pagamento. Pagamento ID: {}", pagamentoId);
+
+        Pagamento pagamento = pagamentoRepository.findById(pagamentoId)
+                .orElseThrow(() -> new RuntimeException("Pagamento não encontrado."));
+
+        if (pagamento.getStatus() != StatusPagamento.PAGO) {
+            throw new RuntimeException("Este pagamento ainda não foi realizado.");
+        }
+
+        FormaPagamento formaAnterior = pagamento.getFormaPagamento();
+
+        pagamento.setStatus(StatusPagamento.PENDENTE);
+        pagamento.setFormaPagamento(null);
+        pagamento.setDataPagamento(null);
+
+        pagamentoRepository.save(pagamento);
+
+        log.info("Pagamento desfeito. ID: {}, Funcionário: {}, Valor: {}, Forma anterior: {}",
+                pagamento.getId(), pagamento.getFuncionario().getNome(),
+                pagamento.getValor(), formaAnterior);
 
         return pagamentoMapper.toResponse(pagamento);
     }
@@ -180,12 +207,9 @@ public class PagamentoService {
         log.info("Listando pagamentos pendentes. Setor: {}",
                 setor == null ? "TODOS" : setor);
 
-        LocalDate hoje = LocalDate.now();
-
         List<Pagamento> pagamentos = pagamentoRepository
-                .findByPeriodoInicioGreaterThanEqualOrderByPeriodoInicioAsc(hoje)
+                .buscarPagamentosPendentes()
                 .stream()
-                .filter(p -> p.getStatus() == StatusPagamento.PENDENTE)
                 .filter(p -> setor == null ||
                         p.getFuncionario().getSetor().getNome().equals(setor))
                 .toList();
@@ -195,17 +219,16 @@ public class PagamentoService {
         return pagamentoMapper.toResponseList(pagamentos);
     }
 
-
     @Transactional
     public List<PagamentoResponse> listarPagos(String setor) {
 
         log.info("Listando pagamentos realizados. Setor: {}",
                 setor == null ? "TODOS" : setor);
 
-        LocalDate hoje = LocalDate.now();
+        LocalDate dataLimite = LocalDate.now().minusDays(3);
 
         List<Pagamento> pagamentos = pagamentoRepository
-                .findByPeriodoInicioGreaterThanEqualOrderByPeriodoInicioAsc(hoje)
+                .buscarPagamentosVisiveis(dataLimite)
                 .stream()
                 .filter(p -> p.getStatus() == StatusPagamento.PAGO)
                 .filter(p -> setor == null ||
@@ -217,23 +240,22 @@ public class PagamentoService {
         return pagamentoMapper.toResponseList(pagamentos);
     }
 
-
     @Transactional
     public List<PagamentoResponse> listarTodos(String setor) {
 
-        log.info("Listando todos os pagamentos. Setor: {}",
+        log.info("Listando pagamentos visíveis. Setor: {}",
                 setor == null ? "TODOS" : setor);
 
-        LocalDate hoje = LocalDate.now();
+        LocalDate dataLimite = LocalDate.now().minusDays(3);
 
         List<Pagamento> pagamentos = pagamentoRepository
-                .findByPeriodoInicioGreaterThanEqualOrderByPeriodoInicioAsc(hoje)
+                .buscarPagamentosVisiveis(dataLimite)
                 .stream()
                 .filter(p -> setor == null ||
                         p.getFuncionario().getSetor().getNome().equals(setor))
                 .toList();
 
-        log.info("Total de pagamentos encontrados: {}", pagamentos.size());
+        log.info("Pagamentos encontrados: {}", pagamentos.size());
 
         return pagamentoMapper.toResponseList(pagamentos);
     }
