@@ -12,6 +12,7 @@ public class FuncionarioMapper {
         Funcionario funcionario = new Funcionario();
         funcionario.setNome(request.getNome());
         funcionario.setTelefone(request.getTelefone());
+        funcionario.setEmail(request.getEmail() == null ? null : request.getEmail().trim().toLowerCase());
         funcionario.setSetor(setor);
         funcionario.setChavePix(request.getChavePix());
         funcionario.setValorDiaria(request.getValorDiaria());
@@ -29,6 +30,7 @@ public class FuncionarioMapper {
         response.setId(funcionario.getId());
         response.setNome(funcionario.getNome());
         response.setTelefone(funcionario.getTelefone());
+        response.setEmail(funcionario.getEmail());
 
         if (endereco != null) {
             response.setCep(endereco.getCep());

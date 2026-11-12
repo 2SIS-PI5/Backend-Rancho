@@ -7,6 +7,7 @@ import sptech.school.entity.Avaliacao;
 import sptech.school.entity.Funcionario;
 
 import java.util.List;
+import java.time.LocalDateTime;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.query.Param;
 
@@ -19,6 +20,40 @@ public interface AvaliacaoRepository extends JpaRepository<Avaliacao, Long> {
     }
 
     List<Avaliacao> findByFuncionario(Funcionario funcionario);
+
+    @Query("""
+            SELECT a FROM Avaliacao a JOIN FETCH a.funcionario f
+            WHERE a.emailEnviadoEm IS NULL
+            AND a.descricao IS NOT NULL AND LENGTH(TRIM(a.descricao)) > 0
+            AND a.criadoEm >= :inicio AND a.criadoEm < :fim
+            AND COALESCE(a.emailTentativas, 0) < :maxTentativas
+            AND f.status = sptech.school.entity.enums.StatusFuncionario.ATIVO
+            AND f.email IS NOT NULL AND TRIM(f.email) <> ''
+            ORDER BY f.id, a.criadoEm
+            """)
+    List<Avaliacao> buscarPendentesParaEmail(@Param("inicio") LocalDateTime inicio,
+            @Param("fim") LocalDateTime fim, @Param("maxTentativas") int maxTentativas);
+
+    @Query("""
+            SELECT COUNT(a) FROM Avaliacao a
+            WHERE a.emailEnviadoEm IS NULL
+            AND a.descricao IS NOT NULL AND LENGTH(TRIM(a.descricao)) > 0
+            AND a.criadoEm >= :inicio AND a.criadoEm < :fim
+            AND COALESCE(a.emailTentativas, 0) < :maxTentativas
+            AND a.funcionario.status = sptech.school.entity.enums.StatusFuncionario.ATIVO
+            AND (a.funcionario.email IS NULL OR TRIM(a.funcionario.email) = '')
+            """)
+    long countPendentesSemEmail(@Param("inicio") LocalDateTime inicio,
+            @Param("fim") LocalDateTime fim, @Param("maxTentativas") int maxTentativas);
+
+    @Query("""
+            SELECT COUNT(a) FROM Avaliacao a
+            WHERE a.emailEnviadoEm IS NULL
+            AND a.criadoEm >= :inicio AND a.criadoEm < :fim
+            AND (a.descricao IS NULL OR LENGTH(TRIM(a.descricao)) = 0)
+            """)
+    long countPendentesSemComentario(@Param("inicio") LocalDateTime inicio,
+            @Param("fim") LocalDateTime fim);
 
     interface NotaResumo {
         Integer getNota();

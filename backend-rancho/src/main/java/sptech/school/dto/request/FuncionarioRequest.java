@@ -21,6 +21,14 @@ public class FuncionarioRequest {
     )
     private String telefone;
 
+    @NotBlank(message = "E-mail é obrigatório")
+    @Size(max = 254, message = "E-mail deve ter no máximo 254 caracteres")
+    @Pattern(
+            regexp = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}$",
+            message = "E-mail inválido"
+    )
+    private String email;
+
     @NotBlank(message = "CEP é obrigatório")
     @Pattern(
             regexp = "\\d{5}-?\\d{3}",

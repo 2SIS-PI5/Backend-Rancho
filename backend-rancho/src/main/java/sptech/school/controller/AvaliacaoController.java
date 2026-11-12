@@ -4,20 +4,46 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.MediaType;
 import sptech.school.dto.request.AvaliacaoRequest;
 import sptech.school.dto.response.AvaliacaoFuncionarioResponse;
 import sptech.school.dto.response.AvaliacaoResponse;
 import sptech.school.dto.response.AvaliacaoDetalheResponse;
 import sptech.school.dto.response.AvaliacoesDetalheResponse;
+import sptech.school.service.AvaliacaoEmailService;
 import sptech.school.service.AvaliacaoService;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/avaliacao")
 @RequiredArgsConstructor
 public class AvaliacaoController {
     private final AvaliacaoService avaliacaoService;
+    private final AvaliacaoEmailService avaliacaoEmailService;
+
+    // Mantenha a prévia desabilitada em produção: este endpoint ainda não tem autenticação.
+    @GetMapping(value = "/email/preview", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> preview(@RequestParam(defaultValue = "true") boolean plural) {
+        if (!avaliacaoEmailService.isTesteHabilitado()) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
+                .body(avaliacaoEmailService.preview(plural));
+    }
+
+    // Mantenha o modo de teste desabilitado em produção: este endpoint ainda não tem autenticação.
+    @PostMapping("/email/processar-pendentes")
+    public ResponseEntity<Map<String, Object>> processarPendentes() {
+        if (!avaliacaoEmailService.isTesteHabilitado()) {
+            return ResponseEntity.notFound().build();
+        }
+        var resultado = avaliacaoEmailService.processar(true);
+        return ResponseEntity.ok(Map.of("enviados", resultado.enviados(),
+                "falhas", resultado.falhas(), "semEmail", resultado.semEmail(),
+                "semComentario", resultado.semComentario()));
+    }
 
     @PostMapping("/{id}")
     public ResponseEntity<AvaliacaoResponse> avaliar(@PathVariable Long id,

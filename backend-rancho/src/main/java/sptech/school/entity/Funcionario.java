@@ -32,6 +32,9 @@ public class Funcionario {
     @Column(nullable = false, length = 20)
     private String telefone;
 
+    @Column(length = 254)
+    private String email;
+
     @Column(name = "valor_diaria", nullable = false, precision = 10, scale = 2)
     private BigDecimal valorDiaria;
 

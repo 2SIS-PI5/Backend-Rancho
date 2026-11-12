@@ -74,6 +74,7 @@ public class FuncionarioService {
 
         funcionario.setNome(request.getNome());
         funcionario.setTelefone(request.getTelefone());
+        funcionario.setEmail(request.getEmail().trim().toLowerCase());
         funcionario.setChavePix(request.getChavePix());
         funcionario.setSetor(novoSetor);
         funcionario.setValorDiaria(request.getValorDiaria());

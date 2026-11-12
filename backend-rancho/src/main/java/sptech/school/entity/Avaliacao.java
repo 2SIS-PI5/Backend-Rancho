@@ -31,6 +31,13 @@ public class Avaliacao {
 
     private LocalDateTime criadoEm;
 
+    private LocalDateTime emailEnviadoEm;
+
+    private Integer emailTentativas;
+
+    @Column(length = 255)
+    private String emailUltimoErro;
+
     @PrePersist
     void aoPersistir() {
         if (criadoEm == null) criadoEm = LocalDateTime.now();
