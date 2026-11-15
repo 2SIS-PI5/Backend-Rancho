@@ -23,6 +23,13 @@ public class Avaliacao {
     @JoinColumn(name = "fk_funcionario")
     private Funcionario funcionario;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "avaliador_id")
+    private Usuario avaliador;
+
+    @Column(name = "avaliador_nome", length = 255)
+    private String avaliadorNome;
+
     @Column(nullable = false)
     private Integer nota;
 

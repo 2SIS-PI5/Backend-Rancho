@@ -170,57 +170,12 @@ public class VisaoGeralService {
 
         log.info("Buscando custos por setor. Período: {} até {}", inicio, fim);
 
-        List<HistoricoFuncionarioResponse> funcionarios = historicoService.buscarFuncionarios(inicio, fim);
-
-        List<String> setores = List.of("Cozinha", "Salão", "Atividades");
-
-        java.math.BigDecimal custoTotalGeral = funcionarios.stream()
-                .map(HistoricoFuncionarioResponse::getValorTotal)
-                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
-
-        return setores.stream()
-                .map(setor -> {
-
-                    List<HistoricoFuncionarioResponse> funcionariosSetor =
-                            funcionarios.stream()
-                                    .filter(f -> f.getSetor().equalsIgnoreCase(setor))
-                                    .toList();
-
-                    java.math.BigDecimal custoTotalSetor =
-                            funcionariosSetor.stream()
-                                    .map(HistoricoFuncionarioResponse::getValorTotal)
-                                    .reduce(
-                                            java.math.BigDecimal.ZERO,
-                                            java.math.BigDecimal::add
-                                    );
-
-                    long qtdFuncionarios = funcionariosSetor.stream()
-                            .map(HistoricoFuncionarioResponse::getFuncionarioId)
-                            .distinct()
-                            .count();
-
-                    java.math.BigDecimal porcentagem =
-                            custoTotalGeral.compareTo(java.math.BigDecimal.ZERO) == 0
-                                    ? java.math.BigDecimal.ZERO
-                                    : custoTotalSetor
-                                    .multiply(java.math.BigDecimal.valueOf(100))
-                                    .divide(
-                                            custoTotalGeral,
-                                            2,
-                                            java.math.RoundingMode.HALF_UP
-                                    );
-
-                    return new VisaoGeralCustoSetorResponse(setor, custoTotalSetor, porcentagem, qtdFuncionarios);
-                })
-                .toList();
+        return historicoService.buscarCustosPorSetor(inicio, fim);
     }
 
     public List<VisaoGeralCustoSetorPeriodoResponse> buscarEvolucaoCustosPorSetor(
             PeriodoVisaoGeral periodo
     ) {
-        LocalDate inicio = PeriodoVisaoGeralUtil.calcularInicio(periodo);
-        LocalDate fim = PeriodoVisaoGeralUtil.calcularFim(periodo);
-
         List<VisaoGeralCustoPeriodoResponse> periodos =
                 buscarCustosPorPeriodo(periodo);
 
@@ -240,21 +195,12 @@ public class VisaoGeralService {
         List<VisaoGeralCustoSetorResponse> custos =
                 historicoService.buscarCustosPorSetor(inicio, fim);
 
-        BigDecimal custoCozinha = BigDecimal.ZERO;
-        BigDecimal custoSalao = BigDecimal.ZERO;
-        BigDecimal custoAtividades = BigDecimal.ZERO;
+        java.util.Map<String, BigDecimal> custosPorSetor = new java.util.LinkedHashMap<>();
 
         for (VisaoGeralCustoSetorResponse custo : custos) {
-            switch (custo.getSetor().toLowerCase(Locale.ROOT)) {
-                case "cozinha" ->
-                        custoCozinha = custo.getCustoTotal();
-                case "salão" ->
-                        custoSalao = custo.getCustoTotal();
-                case "atividades" ->
-                        custoAtividades = custo.getCustoTotal();
-            }
+            custosPorSetor.put(custo.getSetor(), custo.getCustoTotal());
         }
 
-        return new VisaoGeralCustoSetorPeriodoResponse(nomePeriodo, inicio, fim, custoCozinha, custoSalao, custoAtividades);
+        return new VisaoGeralCustoSetorPeriodoResponse(nomePeriodo, inicio, fim, custosPorSetor);
     }
 }

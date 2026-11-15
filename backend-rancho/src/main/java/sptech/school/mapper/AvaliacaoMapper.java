@@ -21,6 +21,7 @@ public class AvaliacaoMapper {
         response.setFuncionarioId(avaliacao.getFuncionario().getId());
         response.setNota(avaliacao.getNota());
         response.setDescricao(avaliacao.getDescricao());
+        response.setAvaliadorNome(avaliacao.getAvaliadorNome());
 
         return response;
     }
@@ -68,6 +69,7 @@ public class AvaliacaoMapper {
         response.setNota(avaliacao.getNota());
         response.setDescricao(avaliacao.getDescricao());
         response.setCriadoEm(avaliacao.getCriadoEm());
+        response.setAvaliadorNome(avaliacao.getAvaliadorNome());
         return response;
     }
 }

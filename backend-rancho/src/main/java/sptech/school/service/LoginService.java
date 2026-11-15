@@ -1,39 +1,46 @@
 package sptech.school.service;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import sptech.school.dto.request.LoginRequest;
 import sptech.school.dto.response.LoginResponse;
+import sptech.school.dto.response.UsuarioResumoResponse;
 import sptech.school.entity.Usuario;
 import sptech.school.repository.UsuarioRepository;
+import sptech.school.security.JwtService;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class LoginService {
 
     private final UsuarioRepository usuarioRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
     public LoginResponse login(LoginRequest request) {
-
-        log.info("Iniciando tentativa de login para o email: {}", request.getEmail());
-
         Usuario usuario = usuarioRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> {
-                    log.warn("Login falhou: usuário não encontrado para o email: {}", request.getEmail());
-                    return new RuntimeException("Email ou senha inválidos");
-                });
+                .orElseThrow(() -> new BadCredentialsException("Email ou senha inválidos"));
 
-        log.info("Usuário encontrado: {} - Role: {}", usuario.getNome(), usuario.getRole());
-
-        if (!usuario.getSenha().equals(request.getSenha())) {
-            log.warn("Login falhou: senha inválida para o email: {}", request.getEmail());
-            throw new RuntimeException("Email ou senha inválidos");
+        if (isBcryptHash(usuario.getSenha())) {
+            if (!passwordEncoder.matches(request.getSenha(), usuario.getSenha())) {
+                throw new BadCredentialsException("Email ou senha inválidos");
+            }
+        } else {
+            if (usuario.getSenha() == null || !usuario.getSenha().equals(request.getSenha())) {
+                throw new BadCredentialsException("Email ou senha inválidos");
+            }
+            usuario.setSenha(passwordEncoder.encode(request.getSenha()));
+            usuarioRepository.save(usuario);
         }
 
-        log.info("Login realizado com sucesso para o usuário: {}", usuario.getNome());
+        return new LoginResponse(
+                jwtService.generateToken(usuario),
+                UsuarioResumoResponse.from(usuario));
+    }
 
-        return new LoginResponse("login-realizado");
+    private boolean isBcryptHash(String value) {
+        return value != null && value.matches("^\\$2[aby]?\\$\\d{2}\\$[./A-Za-z0-9]{53}$");
     }
 }

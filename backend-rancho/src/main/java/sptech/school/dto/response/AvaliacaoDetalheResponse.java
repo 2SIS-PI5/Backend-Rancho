@@ -11,4 +11,5 @@ public class AvaliacaoDetalheResponse {
     private Integer nota;
     private String descricao;
     private LocalDateTime criadoEm;
+    private String avaliadorNome;
 }

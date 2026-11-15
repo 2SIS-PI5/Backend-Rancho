@@ -15,6 +15,7 @@ import sptech.school.config.RanchoTime;
 import sptech.school.entity.Avaliacao;
 import sptech.school.entity.Funcionario;
 import sptech.school.repository.AvaliacaoRepository;
+import sptech.school.service.exception.EmailProcessingRejectedException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -22,6 +23,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Base64;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 @RequiredArgsConstructor
@@ -46,14 +49,41 @@ public class AvaliacaoEmailService {
     private int maxTentativas;
     @Value("${rancho.avaliacao.email.teste:false}")
     private boolean teste;
+    @Value("${rancho.avaliacao.email.manual-cooldown-segundos:60}")
+    private long manualCooldownSegundos;
+
+    private final AtomicBoolean processamentoEmAndamento = new AtomicBoolean(false);
+    private final AtomicLong ultimoProcessamentoManual = new AtomicLong(0);
 
     public boolean isTesteHabilitado() {
         return teste;
     }
 
     public Resultado processar(boolean ignorarJanelaEData) {
+        if (ignorarJanelaEData && !teste) {
+            log.warn("Processamento manual de avaliações rejeitado: modo de teste desabilitado.");
+            throw new EmailProcessingRejectedException("Processamento manual não habilitado.");
+        }
+        reservarProcessamento(ignorarJanelaEData);
+        long inicioProcessamento = System.nanoTime();
+        log.info("Processamento de avaliações iniciado. modo={}",
+                ignorarJanelaEData ? "manual" : "automatico");
+        try {
+            return processarInterno(ignorarJanelaEData, inicioProcessamento);
+        } catch (RuntimeException exception) {
+            log.warn("Processamento de avaliações falhou. modo={}, tipoErro={}, duracaoMs={}",
+                    ignorarJanelaEData ? "manual" : "automatico",
+                    exception.getClass().getSimpleName(),
+                    (System.nanoTime() - inicioProcessamento) / 1_000_000);
+            throw exception;
+        } finally {
+            processamentoEmAndamento.set(false);
+        }
+    }
+
+    private Resultado processarInterno(boolean ignorarJanelaEData, long inicioProcessamento) {
         if (!enabled || username == null || username.isBlank()) {
-            log.info("Envio de avaliações por e-mail desabilitado ou sem configuração.");
+            log.info("Processamento de avaliações encerrado sem envio: recurso desabilitado ou sem configuração.");
             return new Resultado(0, 0, 0, 0);
         }
         var agora = LocalDateTime.now(RanchoTime.CLOCK);
@@ -84,7 +114,32 @@ public class AvaliacaoEmailService {
         }
         long semEmail = repository.countPendentesSemEmail(inicio, fim, maxTentativas);
         long semComentario = repository.countPendentesSemComentario(inicio, fim);
-        return new Resultado(enviados, falhas, semEmail, semComentario);
+        Resultado resultado = new Resultado(enviados, falhas, semEmail, semComentario);
+        log.info("Processamento de avaliações concluído. modo={}, gruposEnviados={}, gruposComFalha={}, "
+                        + "semEmail={}, semComentario={}, duracaoMs={}",
+                ignorarJanelaEData ? "manual" : "automatico",
+                enviados, falhas, semEmail, semComentario,
+                (System.nanoTime() - inicioProcessamento) / 1_000_000);
+        return resultado;
+    }
+
+    private void reservarProcessamento(boolean manual) {
+        if (!processamentoEmAndamento.compareAndSet(false, true)) {
+            log.warn("Processamento de avaliações rejeitado: já existe uma execução em andamento.");
+            throw new EmailProcessingRejectedException("Já existe um processamento em andamento.");
+        }
+        if (manual) {
+            long agora = System.currentTimeMillis();
+            long ultimo = ultimoProcessamentoManual.get();
+            long cooldownMillis = Math.max(0, manualCooldownSegundos) * 1000;
+            if (agora - ultimo < cooldownMillis
+                    || !ultimoProcessamentoManual.compareAndSet(ultimo, agora)) {
+                processamentoEmAndamento.set(false);
+                log.warn("Processamento manual de avaliações rejeitado: intervalo mínimo não atingido.");
+                throw new EmailProcessingRejectedException(
+                        "Aguarde antes de iniciar outro processamento manual.");
+            }
+        }
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

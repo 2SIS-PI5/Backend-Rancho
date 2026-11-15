@@ -8,6 +8,7 @@ import sptech.school.entity.EscalaFuncionario;
 import sptech.school.entity.Pagamento;
 import sptech.school.repository.EscalaFuncionarioRepository;
 import sptech.school.repository.PagamentoRepository;
+import sptech.school.repository.SetorRepository;
 import sptech.school.entity.Funcionario;
 
 import java.time.DayOfWeek;
@@ -24,6 +25,7 @@ public class HistoricoService {
 
     private final PagamentoRepository pagamentoRepository;
     private final EscalaFuncionarioRepository escalaFuncionarioRepository;
+    private final SetorRepository setorRepository;
 
     public HistoricoResumoResponse buscarResumo(LocalDate inicio, LocalDate fim) {
 
@@ -249,11 +251,11 @@ public class HistoricoService {
         List<HistoricoFuncionarioResponse> funcionarios =
                 buscarFuncionarios(inicio, fim);
 
-        List<String> setores = List.of(
-                "Cozinha",
-                "Salão",
-                "Atividades"
-        );
+        List<String> setores = setorRepository.findAll().stream()
+                .map(sptech.school.entity.Setor::getNome)
+                .filter(Objects::nonNull)
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
 
         BigDecimal custoTotalGeral = funcionarios.stream()
                 .map(HistoricoFuncionarioResponse::getValorTotal)

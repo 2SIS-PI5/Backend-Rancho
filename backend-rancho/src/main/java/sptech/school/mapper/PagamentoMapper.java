@@ -19,7 +19,6 @@ public class PagamentoMapper {
         response.setFuncionarioId(pagamento.getFuncionario().getId());
         response.setFuncionarioNome(pagamento.getFuncionario().getNome());
         response.setSetor(pagamento.getFuncionario().getSetor().getNome());
-        response.setTelefone(pagamento.getFuncionario().getTelefone());
         response.setChavePix(pagamento.getFuncionario().getChavePix());
         response.setQuantidadeDias(pagamento.getEscalas().size());
         response.setValorDiaria(pagamento.getFuncionario().getValorDiaria());

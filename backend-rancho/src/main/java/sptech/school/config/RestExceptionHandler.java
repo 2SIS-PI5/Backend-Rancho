@@ -8,11 +8,19 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.access.AccessDeniedException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import sptech.school.service.exception.EmailProcessingRejectedException;
 
 import java.util.Map;
 
 @RestControllerAdvice
 public class RestExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(RestExceptionHandler.class);
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public org.springframework.http.ResponseEntity<Map<String, String>> handleValidation(MethodArgumentNotValidException exception) {
@@ -23,22 +31,51 @@ public class RestExceptionHandler {
         return org.springframework.http.ResponseEntity.badRequest().body(Map.of("message", message));
     }
 
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<Map<String, String>> handleBadCredentials() {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("message", "Email ou senha inválidos"));
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<Map<String, String>> handleAuthenticationFailure() {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("message", "Autenticação necessária."));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Map<String, String>> handleAccessDenied() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("message", "Acesso negado."));
+    }
+
+    @ExceptionHandler(EmailProcessingRejectedException.class)
+    public ResponseEntity<Map<String, String>> handleEmailProcessingRejected(
+            EmailProcessingRejectedException exception) {
+        return ResponseEntity.status(429)
+                .body(Map.of("message", exception.getMessage()));
+    }
+
     @ExceptionHandler(RuntimeException.class)
-    public org.springframework.http.ResponseEntity<Map<String, String>> handleRuntime(RuntimeException exception) {
-        String message = exception.getMessage() == null ? "Erro interno." : exception.getMessage();
-        HttpStatus status = message.toLowerCase().contains("não encontrado")
-                ? HttpStatus.NOT_FOUND
-                : message.toLowerCase().contains("já existe") || message.toLowerCase().contains("não pode")
-                || message.toLowerCase().contains("não é permitido")
-                || message.toLowerCase().contains("já foi")
-                ? HttpStatus.CONFLICT
-                : HttpStatus.INTERNAL_SERVER_ERROR;
-        return ResponseEntity.status(status).body(Map.of("message", message));
+    public ResponseEntity<Map<String, String>> handleRuntime(RuntimeException exception) {
+        ResponseEntity<Map<String, String>> expectedResponse = expectedBusinessResponse(exception.getMessage());
+        if (expectedResponse != null) {
+            return expectedResponse;
+        }
+
+        log.error("Unexpected application exception", exception);
+        return internalError();
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleIllegalArgument(IllegalArgumentException exception) {
-        return ResponseEntity.badRequest().body(Map.of("message", exception.getMessage()));
+        String message = exception.getMessage();
+        if (message != null && isExpectedClientMessage(message)) {
+            return ResponseEntity.badRequest().body(Map.of("message", message));
+        }
+
+        log.error("Unexpected argument exception", exception);
+        return internalError();
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -50,5 +87,46 @@ public class RestExceptionHandler {
     @ExceptionHandler({MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class})
     public ResponseEntity<Map<String, String>> handleBadRequest(Exception exception) {
         return ResponseEntity.badRequest().body(Map.of("message", "Parâmetro ou corpo da requisição inválido."));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, String>> handleUnexpected(Exception exception) {
+        log.error("Unexpected unhandled exception", exception);
+        return internalError();
+    }
+
+    private ResponseEntity<Map<String, String>> expectedBusinessResponse(String message) {
+        if (message == null || !isExpectedClientMessage(message)) {
+            return null;
+        }
+
+        String normalized = message.toLowerCase();
+        HttpStatus status;
+        if (normalized.contains("não encontrado")) {
+            status = HttpStatus.NOT_FOUND;
+        } else if (normalized.contains("obrigatória")) {
+            status = HttpStatus.BAD_REQUEST;
+        } else {
+            status = HttpStatus.CONFLICT;
+        }
+        return ResponseEntity.status(status).body(Map.of("message", message));
+    }
+
+    private boolean isExpectedClientMessage(String message) {
+        String normalized = message.toLowerCase();
+        return normalized.contains("não encontrado")
+                || normalized.contains("já existe")
+                || normalized.contains("não pode")
+                || normalized.contains("não é permitido")
+                || normalized.contains("já foi")
+                || normalized.contains("não é possível")
+                || normalized.contains("ainda não foi realizado")
+                || normalized.contains("obrigatória")
+                || normalized.contains("a nota deve estar entre");
+    }
+
+    private ResponseEntity<Map<String, String>> internalError() {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Map.of("message", "Ocorreu um erro interno. Tente novamente mais tarde."));
     }
 }

@@ -10,4 +10,5 @@ public class AvaliacaoResponse {
     private String nome;
     private Integer nota;
     private String descricao;
+    private String avaliadorNome;
 }

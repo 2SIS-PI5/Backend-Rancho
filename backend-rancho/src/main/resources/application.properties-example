@@ -26,7 +26,7 @@ spring.h2.console.enabled=false
 # ===============================
 # JWT
 # ===============================
-jwt.secret=${JWT_SECRET:change-this-development-secret-with-at-least-32-characters}
+jwt.secret=${JWT_SECRET:sDe/Hf6cyxDafHrBNG3/KQYN2p/1/G76T4LpYvylT8A=}
 jwt.expiration=${JWT_EXPIRATION:86400000}
 
 # ===============================

@@ -118,7 +118,15 @@ public class EscalaService {
             );
         }
 
-        Set<Long> solicitados = new HashSet<>(request.getFuncionariosIds());
+        List<EscalaFuncionario> atuais =
+                escalaFuncionarioRepository.findByEscalaId(id);
+        Set<Long> solicitados = request.isFuncionariosIdsInformado()
+                ? new HashSet<>(request.getFuncionariosIds() == null
+                        ? List.of()
+                        : request.getFuncionariosIds())
+                : atuais.stream()
+                        .map(atual -> atual.getFuncionario().getId())
+                        .collect(java.util.stream.Collectors.toSet());
         Map<Long, Funcionario> funcionariosSolicitados = new HashMap<>();
 
         for (Long funcionarioId : solicitados) {
@@ -130,9 +138,6 @@ public class EscalaService {
 
             funcionariosSolicitados.put(funcionarioId, funcionario);
         }
-
-        List<EscalaFuncionario> atuais =
-                escalaFuncionarioRepository.findByEscalaId(id);
 
         Set<Long> atuaisIds = atuais.stream()
                 .map(ef -> ef.getFuncionario().getId())

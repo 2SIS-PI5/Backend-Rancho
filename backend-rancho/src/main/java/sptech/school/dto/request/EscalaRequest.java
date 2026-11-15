@@ -19,4 +19,14 @@ public class EscalaRequest {
     private Turno turno;
 
     private List<Long> funcionariosIds;
+    private boolean funcionariosIdsInformado;
+
+    public void setFuncionariosIds(List<Long> funcionariosIds) {
+        this.funcionariosIdsInformado = true;
+        this.funcionariosIds = funcionariosIds;
+    }
+
+    public boolean isFuncionariosIdsInformado() {
+        return funcionariosIdsInformado;
+    }
 }

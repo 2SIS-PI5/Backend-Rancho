@@ -10,13 +10,19 @@ import sptech.school.dto.response.AvaliacaoDetalheResponse;
 import sptech.school.dto.response.AvaliacoesDetalheResponse;
 import sptech.school.dto.response.ResumoAvaliacoesResponse;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import sptech.school.dto.response.AvaliacaoResponse;
 import sptech.school.entity.Avaliacao;
 import sptech.school.entity.Funcionario;
+import sptech.school.entity.Usuario;
 import sptech.school.entity.enums.StatusFuncionario;
 import sptech.school.mapper.AvaliacaoMapper;
 import sptech.school.repository.AvaliacaoRepository;
 import sptech.school.repository.FuncionarioRepository;
+import sptech.school.repository.UsuarioRepository;
+import sptech.school.security.AuthenticatedUser;
 
 import java.util.List;
 import java.util.Map;
@@ -32,6 +38,7 @@ public class AvaliacaoService {
 
     private final AvaliacaoRepository avaliacaoRepository;
     private final FuncionarioRepository funcionarioRepository;
+    private final UsuarioRepository usuarioRepository;
 
     @Transactional
     public AvaliacaoResponse avaliar(Long id, AvaliacaoRequest request) {
@@ -46,6 +53,15 @@ public class AvaliacaoService {
         log.info("Funcionário encontrado: {} - ID: {}", funcionario.getNome(), funcionario.getId());
 
         Avaliacao avaliacao = AvaliacaoMapper.toEntity(request, funcionario);
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof AuthenticatedUser principal)) {
+            throw new AuthenticationCredentialsNotFoundException("Usuário autenticado não encontrado.");
+        }
+        Usuario avaliador = usuarioRepository.findById(principal.getId())
+                .orElseThrow(() -> new AuthenticationCredentialsNotFoundException(
+                        "Usuário autenticado não encontrado."));
+        avaliacao.setAvaliador(avaliador);
+        avaliacao.setAvaliadorNome(avaliador.getNome());
 
         Avaliacao salvo = avaliacaoRepository.save(avaliacao);
 

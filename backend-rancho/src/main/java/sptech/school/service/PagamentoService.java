@@ -99,11 +99,9 @@ public class PagamentoService {
             quantidadeGerada++;
 
             log.info(
-                    "Funcionário ID: {}, escalas: {}, diária: R${}, total: R${}",
+                    "Grupo de pagamento processado. funcionarioId={}, escalas={}",
                     funcionarioId,
-                    participacoes.size(),
-                    valorDiaria,
-                    valorTotal
+                    participacoes.size()
             );
         }
 
@@ -134,8 +132,8 @@ public class PagamentoService {
 
         pagamentoRepository.save(pagamento);
 
-        log.info("Pagamento realizado com sucesso. ID: {}, Funcionário: {}, Valor: {}, Forma: {}",
-                pagamento.getId(), pagamento.getFuncionario().getNome(), pagamento.getValor(),
+        log.info("Pagamento realizado com sucesso. pagamentoId={}, forma={}",
+                pagamento.getId(),
                 pagamento.getFormaPagamento());
 
         return pagamentoMapper.toResponse(pagamento);
@@ -160,9 +158,8 @@ public class PagamentoService {
 
         pagamentoRepository.save(pagamento);
 
-        log.info("Pagamento desfeito. ID: {}, Funcionário: {}, Valor: {}, Forma anterior: {}",
-                pagamento.getId(), pagamento.getFuncionario().getNome(),
-                pagamento.getValor(), formaAnterior);
+        log.info("Pagamento desfeito. pagamentoId={}, formaAnterior={}",
+                pagamento.getId(), formaAnterior);
 
         return pagamentoMapper.toResponse(pagamento);
     }

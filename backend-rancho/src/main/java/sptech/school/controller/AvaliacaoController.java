@@ -8,9 +8,9 @@ import org.springframework.http.MediaType;
 import sptech.school.dto.request.AvaliacaoRequest;
 import sptech.school.dto.response.AvaliacaoFuncionarioResponse;
 import sptech.school.dto.response.AvaliacaoResponse;
-import sptech.school.dto.response.AvaliacaoDetalheResponse;
 import sptech.school.dto.response.AvaliacoesDetalheResponse;
 import sptech.school.service.AvaliacaoEmailService;
+import sptech.school.service.exception.EmailProcessingRejectedException;
 import sptech.school.service.AvaliacaoService;
 
 import java.util.List;
@@ -39,10 +39,15 @@ public class AvaliacaoController {
         if (!avaliacaoEmailService.isTesteHabilitado()) {
             return ResponseEntity.notFound().build();
         }
-        var resultado = avaliacaoEmailService.processar(true);
-        return ResponseEntity.ok(Map.of("enviados", resultado.enviados(),
-                "falhas", resultado.falhas(), "semEmail", resultado.semEmail(),
-                "semComentario", resultado.semComentario()));
+        try {
+            var resultado = avaliacaoEmailService.processar(true);
+            return ResponseEntity.ok(Map.of("enviados", resultado.enviados(),
+                    "falhas", resultado.falhas(), "semEmail", resultado.semEmail(),
+                    "semComentario", resultado.semComentario()));
+        } catch (EmailProcessingRejectedException exception) {
+            return ResponseEntity.status(429)
+                    .body(Map.of("message", exception.getMessage()));
+        }
     }
 
     @PostMapping("/{id}")

@@ -16,7 +16,6 @@ public class PagamentoResponse {
     private Long funcionarioId;
     private String funcionarioNome;
     private String setor;
-    private String telefone;
     private String chavePix;
     private Integer quantidadeDias;
     private BigDecimal valorDiaria;
