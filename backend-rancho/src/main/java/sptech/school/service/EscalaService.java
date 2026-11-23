@@ -207,22 +207,11 @@ public class EscalaService {
 
         LocalDate hoje = LocalDate.now();
 
-        LocalDate inicioBusca;
-
-        // Se hoje for domingo, mantém o sábado atual na listagem.
-        if (hoje.getDayOfWeek() == java.time.DayOfWeek.SUNDAY) {
-
-            inicioBusca = hoje.minusDays(1);
-
-        } else {
-
-            // Encontra o próximo sábado (ou o sábado de hoje).
-            int diasAteSabado =
-                    (java.time.DayOfWeek.SATURDAY.getValue()
-                            - hoje.getDayOfWeek().getValue() + 7) % 7;
-
-            inicioBusca = hoje.plusDays(diasAteSabado);
-        }
+        LocalDate inicioBusca = hoje.with(
+                java.time.temporal.TemporalAdjusters.previousOrSame(
+                        java.time.DayOfWeek.MONDAY
+                )
+        );
 
         List<Escala> escalas =
                 escalaRepository.findByDataEscalaGreaterThanEqualOrderByDataEscalaAsc(
