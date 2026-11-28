@@ -124,7 +124,7 @@ public class HistoricoService {
                             pagamentosFuncionario.stream()
                                     .map(p -> {
 
-                                        long escalasPagasNoPeriodo =
+                                        Set<LocalDate> datasPagas =
                                                 p.getEscalas().stream()
                                                         .filter(pe -> {
                                                             LocalDate data =
@@ -135,15 +135,22 @@ public class HistoricoService {
                                                             return !data.isBefore(inicio)
                                                                     && !data.isAfter(fim);
                                                         })
-                                                        .count();
+                                                        .map(pe -> pe.getEscalaFuncionario()
+                                                                .getEscala().getDataEscala())
+                                                        .collect(Collectors.toSet());
+                                        long diasPagosNoPeriodo = datasPagas.size();
+                                        long diasNoPagamento = p.getEscalas().stream()
+                                                .map(pe -> pe.getEscalaFuncionario()
+                                                        .getEscala().getDataEscala())
+                                                .distinct()
+                                                .count();
 
-                                        BigDecimal valorNoPeriodo =
-                                                funcionario.getValorDiaria()
-                                                        .multiply(
-                                                                BigDecimal.valueOf(
-                                                                        escalasPagasNoPeriodo
-                                                                )
-                                                        );
+                                        BigDecimal valorNoPeriodo = diasNoPagamento == 0
+                                                ? BigDecimal.ZERO
+                                                : p.getValor()
+                                                        .multiply(BigDecimal.valueOf(diasPagosNoPeriodo))
+                                                        .divide(BigDecimal.valueOf(diasNoPagamento), 2,
+                                                                java.math.RoundingMode.HALF_UP);
 
                                         return new HistoricoPagamentoResponse(
                                                 valorNoPeriodo,
@@ -175,7 +182,14 @@ public class HistoricoService {
                     resposta.setValorDiaria(diaria);
                     resposta.setValorPrevisto(previsto);
                     resposta.setValorPago(valorTotal);
-                    resposta.setStatusPagamento(pagamentosResponse.isEmpty() ? "A_GERAR" : "PAGO");
+                    // Status PAGO only when valorPago equals previsto (all days paid).
+                    if (valorTotal.compareTo(previsto) >= 0) {
+                        resposta.setStatusPagamento("PAGO");
+                    } else if (valorTotal.compareTo(BigDecimal.ZERO) > 0) {
+                        resposta.setStatusPagamento("PARCIAL");
+                    } else {
+                        resposta.setStatusPagamento("A_GERAR");
+                    }
                     resposta.setFormaPagamento(pagamentosResponse.isEmpty() ? null :
                             pagamentosResponse.get(0).getFormaPagamento().name());
                     return resposta;

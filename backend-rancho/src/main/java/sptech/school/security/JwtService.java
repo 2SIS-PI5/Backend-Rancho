@@ -43,6 +43,7 @@ public class JwtService {
         return Jwts.builder()
                 .setSubject(usuario.getId().toString())
                 .claim("role", usuario.getRole())
+                .claim("tokenVersion", usuario.getTokenVersion())
                 .setIssuedAt(Date.from(issuedAt))
                 .setExpiration(Date.from(issuedAt.plusMillis(expirationMillis)))
                 .signWith(signingKey, SignatureAlgorithm.HS256)

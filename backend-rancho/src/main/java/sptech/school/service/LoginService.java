@@ -40,6 +40,16 @@ public class LoginService {
                 UsuarioResumoResponse.from(usuario));
     }
 
+    @org.springframework.transaction.annotation.Transactional
+    public void logout(Long usuarioId) {
+        usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new IllegalStateException("Usuário autenticado não encontrado."));
+        int updated = usuarioRepository.incrementTokenVersion(usuarioId);
+        if (updated != 1) {
+            throw new IllegalStateException("Não foi possível invalidar a sessão do usuário.");
+        }
+    }
+
     private boolean isBcryptHash(String value) {
         return value != null && value.matches("^\\$2[aby]?\\$\\d{2}\\$[./A-Za-z0-9]{53}$");
     }

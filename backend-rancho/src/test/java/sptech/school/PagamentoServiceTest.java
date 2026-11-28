@@ -7,7 +7,12 @@ import sptech.school.entity.Escala;
 import sptech.school.entity.EscalaFuncionario;
 import sptech.school.entity.Funcionario;
 import sptech.school.entity.Setor;
+import sptech.school.entity.Pagamento;
+import sptech.school.entity.PagamentoEscala;
 import sptech.school.dto.response.HistoricoFuncionarioResponse;
+import sptech.school.entity.enums.FormaPagamento;
+import sptech.school.entity.enums.StatusPagamento;
+import sptech.school.entity.enums.Turno;
 import sptech.school.mapper.PagamentoMapper;
 import sptech.school.repository.PagamentoEscalaRepository;
 import sptech.school.repository.PagamentoRepository;
@@ -63,6 +68,65 @@ class PagamentoServiceTest {
         assertEquals(new BigDecimal("200.00"), valores.get(1L));
         assertEquals(new BigDecimal("125.50"), valores.get(2L));
         verify(pagamentoEscalaRepository, times(3)).save(any());
+    }
+
+    @Test
+    void geraPagamentoUmaVezPorDiaMesmoComDoisTurnos() {
+        Funcionario funcionario = funcionario(1L, "150.00", false);
+        when(pagamentoEscalaRepository.findEscalasAindaNaoPagas()).thenReturn(List.of(
+                participacao(funcionario, "2026-01-03", 10L, Turno.DIA),
+                participacao(funcionario, "2026-01-03", 11L, Turno.NOITE)));
+
+        service.gerarPagamentos();
+
+        ArgumentCaptor<Pagamento> captor = ArgumentCaptor.forClass(Pagamento.class);
+        verify(pagamentoRepository).save(captor.capture());
+        assertEquals(new BigDecimal("150.00"), captor.getValue().getValor());
+        verify(pagamentoEscalaRepository, times(2)).save(any());
+    }
+
+    @Test
+    void historicoUsaValorPagoPersistidoMesmoAposAlteracaoDaDiariaEDoisTurnos() {
+        Funcionario funcionario = funcionario(1L, "230.00", false);
+        funcionario.setSetor(setor("Cozinha"));
+        EscalaFuncionario dia = participacao(funcionario, "2026-01-03", 10L, Turno.DIA);
+        EscalaFuncionario noite = participacao(funcionario, "2026-01-03", 11L, Turno.NOITE);
+        Pagamento pagamento = pagamento(funcionario, "150.00", List.of(dia, noite));
+        when(pagamentoRepository.buscarPagosPelasDatasTrabalhadas(any(), any()))
+                .thenReturn(List.of(pagamento));
+        EscalaFuncionarioRepository memberships = mock(EscalaFuncionarioRepository.class);
+        when(memberships.buscarPorPeriodo(any(), any()))
+                .thenReturn(List.of(dia, noite));
+        HistoricoService historico = new HistoricoService(
+                pagamentoRepository, memberships, mock(SetorRepository.class));
+
+        HistoricoFuncionarioResponse resumo = historico.buscarFuncionarios(
+                LocalDate.of(2026, 1, 3), LocalDate.of(2026, 1, 3)).get(0);
+
+        assertEquals(1, resumo.getDiasTrabalhados());
+        assertEquals(new BigDecimal("150.00"), resumo.getValorPago());
+        assertEquals(new BigDecimal("150.00"), resumo.getPagamentos().get(0).getValor());
+    }
+
+    @Test
+    void historicoRateiaValorPersistidoPorDiasEmConsultaParcial() {
+        Funcionario funcionario = funcionario(1L, "150.00", false);
+        funcionario.setSetor(setor("Cozinha"));
+        EscalaFuncionario primeiroDia = participacao(funcionario, "2026-01-03", 10L, Turno.DIA);
+        EscalaFuncionario segundoDia = participacao(funcionario, "2026-01-04", 11L, Turno.DIA);
+        Pagamento pagamento = pagamento(funcionario, "200.00", List.of(primeiroDia, segundoDia));
+        when(pagamentoRepository.buscarPagosPelasDatasTrabalhadas(any(), any()))
+                .thenReturn(List.of(pagamento));
+        EscalaFuncionarioRepository memberships = mock(EscalaFuncionarioRepository.class);
+        when(memberships.buscarPorPeriodo(any(), any()))
+                .thenReturn(List.of(primeiroDia));
+        HistoricoService historico = new HistoricoService(
+                pagamentoRepository, memberships, mock(SetorRepository.class));
+
+        HistoricoFuncionarioResponse resumo = historico.buscarFuncionarios(
+                LocalDate.of(2026, 1, 3), LocalDate.of(2026, 1, 3)).get(0);
+
+        assertEquals(new BigDecimal("100.00"), resumo.getValorPago());
     }
 
     @Test
@@ -123,15 +187,39 @@ class PagamentoServiceTest {
     }
 
     private EscalaFuncionario participacao(Funcionario funcionario, String data) {
+        return participacao(funcionario, data, Long.valueOf(data.substring(data.length() - 2)), Turno.DIA);
+    }
+
+    private EscalaFuncionario participacao(Funcionario funcionario, String data, Long id, Turno turno) {
         Escala escala = new Escala();
-        escala.setId(Long.valueOf(data.substring(data.length() - 2)));
+        escala.setId(id);
         escala.setDataEscala(LocalDate.parse(data));
+        escala.setTurno(turno);
 
         EscalaFuncionario participacao = new EscalaFuncionario();
-        participacao.setId(escala.getId());
+        participacao.setId(id);
         participacao.setFuncionario(funcionario);
         participacao.setEscala(escala);
         return participacao;
+    }
+
+    private Pagamento pagamento(Funcionario funcionario, String valor, List<EscalaFuncionario> participacoes) {
+        Pagamento pagamento = new Pagamento();
+        pagamento.setFuncionario(funcionario);
+        pagamento.setValor(new BigDecimal(valor));
+        pagamento.setStatus(StatusPagamento.PAGO);
+        pagamento.setFormaPagamento(FormaPagamento.PIX);
+        pagamento.setPeriodoInicio(LocalDate.of(2026, 1, 3));
+        pagamento.setPeriodoFim(LocalDate.of(2026, 1, 4));
+        pagamento.setDataPagamento(LocalDate.of(2026, 1, 5));
+        List<PagamentoEscala> links = participacoes.stream().map(participacao -> {
+            PagamentoEscala link = new PagamentoEscala();
+            link.setPagamento(pagamento);
+            link.setEscalaFuncionario(participacao);
+            return link;
+        }).toList();
+        pagamento.setEscalas(links);
+        return pagamento;
     }
 
     private Setor setor(String nome) {

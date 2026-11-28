@@ -74,9 +74,28 @@ public class PagamentoService {
             BigDecimal valorDiaria =
                     participacoes.get(0).getFuncionario().getValorDiaria();
 
-            BigDecimal valorTotal = valorDiaria.multiply(
-                    BigDecimal.valueOf(participacoes.size())
-            );
+            // Count distinct dates that are still unpaid for this employee, considering already paid dates
+            List<LocalDate> datasParticipacoes = participacoes.stream()
+                    .map(ef -> ef.getEscala().getDataEscala())
+                    .distinct()
+                    .toList();
+
+            // Fetch already paid pagamentos for these dates (repository expects start/end period)
+            LocalDate inicioConsulta = datasParticipacoes.stream().min(LocalDate::compareTo).orElse(periodoInicio);
+            LocalDate fimConsulta = datasParticipacoes.stream().max(LocalDate::compareTo).orElse(periodoFim);
+            List<Pagamento> pagamentosPagos = pagamentoRepository.buscarPagosPelasDatasTrabalhadas(inicioConsulta, fimConsulta);
+
+            // Determine which dates are already settled (appear in existing pagamentos' escalas)
+            java.util.Set<LocalDate> datasPagas = pagamentosPagos.stream()
+                    .flatMap(p -> p.getEscalas().stream())
+                    .map(pe -> pe.getEscalaFuncionario().getEscala().getDataEscala())
+                    .collect(Collectors.toSet());
+
+            long diasAPagar = datasParticipacoes.stream()
+                    .filter(d -> !datasPagas.contains(d))
+                    .count();
+
+            BigDecimal valorTotal = valorDiaria.multiply(BigDecimal.valueOf(diasAPagar));
 
             Pagamento pagamento = new Pagamento();
             pagamento.setPeriodoInicio(periodoInicio);
@@ -130,6 +149,7 @@ public class PagamentoService {
         pagamento.setStatus(StatusPagamento.PAGO);
         pagamento.setDataPagamento(LocalDate.now());
 
+        // save will trigger optimistic locking via @Version on Pagamento entity
         pagamentoRepository.save(pagamento);
 
         log.info("Pagamento realizado com sucesso. pagamentoId={}, forma={}",

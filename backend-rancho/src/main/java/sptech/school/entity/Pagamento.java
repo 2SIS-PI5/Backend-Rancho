@@ -52,4 +52,7 @@ public class Pagamento {
 
     @Column(nullable = false)
     private LocalDate periodoFim;
+    
+    @Version
+    private Long versao;
 }

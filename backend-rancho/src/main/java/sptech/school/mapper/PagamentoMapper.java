@@ -20,8 +20,27 @@ public class PagamentoMapper {
         response.setFuncionarioNome(pagamento.getFuncionario().getNome());
         response.setSetor(pagamento.getFuncionario().getSetor().getNome());
         response.setChavePix(pagamento.getFuncionario().getChavePix());
-        response.setQuantidadeDias(pagamento.getEscalas().size());
-        response.setValorDiaria(pagamento.getFuncionario().getValorDiaria());
+        // quantidadeDias should reflect distinct calendar dates paid, not number of PagamentoEscala links.
+        int quantidadeLinks = pagamento.getEscalas() == null ? 0 : pagamento.getEscalas().size();
+        // compute distinct paid dates from escalas
+        long quantidadeDiasDistinct = 0;
+        if (pagamento.getEscalas() != null && !pagamento.getEscalas().isEmpty()) {
+            quantidadeDiasDistinct = pagamento.getEscalas().stream()
+                    .map(pe -> pe.getEscalaFuncionario().getEscala().getDataEscala())
+                    .distinct()
+                    .count();
+        }
+        // Use distinct calendar dates when available; fall back to link count only if distinct count is zero.
+        int quantidadeDias = (int) (quantidadeDiasDistinct > 0 ? quantidadeDiasDistinct : quantidadeLinks);
+        response.setQuantidadeDias(quantidadeDias);
+        // Use the persisted payment value per distinct paid date when available.
+        if (pagamento.getValor() != null && quantidadeDias > 0) {
+            BigDecimal diariaCalculada = pagamento.getValor()
+                    .divide(BigDecimal.valueOf(quantidadeDias), 2, java.math.RoundingMode.HALF_UP);
+            response.setValorDiaria(diariaCalculada);
+        } else {
+            response.setValorDiaria(pagamento.getFuncionario().getValorDiaria());
+        }
         response.setValorAPagar(pagamento.getValor());
         response.setFormaPagamento(pagamento.getFormaPagamento());
         response.setDataPagamento(pagamento.getDataPagamento());

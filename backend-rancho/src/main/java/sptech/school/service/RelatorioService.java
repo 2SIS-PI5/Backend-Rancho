@@ -118,6 +118,12 @@ public class RelatorioService {
                     })
                     .toList();
             if (vinculosNoPeriodo.isEmpty()) continue;
+            Set<LocalDate> diasNoPagamento = pagamento.getEscalas().stream()
+                    .map(vinculo -> vinculo.getEscalaFuncionario().getEscala().getDataEscala())
+                    .collect(Collectors.toSet());
+            Set<LocalDate> diasNoPeriodo = vinculosNoPeriodo.stream()
+                    .map(vinculo -> vinculo.getEscalaFuncionario().getEscala().getDataEscala())
+                    .collect(Collectors.toSet());
             for (PagamentoEscala vinculo : pagamento.getEscalas()) {
                 LocalDate data = vinculo.getEscalaFuncionario().getEscala().getDataEscala();
                 if (data.isBefore(inicio) || data.isAfter(fim) || !pessoas.containsKey(pagamento.getFuncionario().getId())) continue;
@@ -126,9 +132,32 @@ public class RelatorioService {
                 }
             }
             if (pagamento.getStatus() == StatusPagamento.PAGO) {
-                BigDecimal valorNoPeriodo = pagamento.getValor()
-                        .multiply(BigDecimal.valueOf(vinculosNoPeriodo.size()))
-                        .divide(BigDecimal.valueOf(Math.max(1, pagamento.getEscalas().size())), 2, RoundingMode.HALF_UP);
+                // Distribute payment across days in the original payment, rounding per-day
+                // but ensure sum of distributed amounts equals original pagamento.getValor().
+                int totalDiasPagamento = Math.max(1, diasNoPagamento.size());
+                BigDecimal valorTotal = pagamento.getValor();
+                BigDecimal diariaExata = valorTotal.divide(BigDecimal.valueOf(totalDiasPagamento), 10, RoundingMode.HALF_UP);
+                List<LocalDate> dias = new ArrayList<>(diasNoPeriodo);
+                dias.sort(Comparator.naturalOrder());
+                BigDecimal acumulado = BigDecimal.ZERO;
+                BigDecimal valorNoPeriodo = BigDecimal.ZERO;
+                for (int i = 0; i < dias.size(); i++) {
+                    BigDecimal parcela;
+                    // For non-last days, round the exact daily amount; last day gets the residual to reconcile exactly
+                    if (i < dias.size() - 1) {
+                        parcela = diariaExata.setScale(2, RoundingMode.HALF_UP);
+                        acumulado = acumulado.add(parcela);
+                    } else {
+                        parcela = valorTotal.subtract(acumulado).setScale(2, RoundingMode.HALF_UP);
+                        // Ensure no negative rounding artefact
+                        if (parcela.compareTo(BigDecimal.ZERO) < 0) parcela = BigDecimal.ZERO;
+                        acumulado = acumulado.add(parcela);
+                    }
+                    LocalDate dia = dias.get(i);
+                    if (!dia.isBefore(inicio) && !dia.isAfter(fim)) {
+                        valorNoPeriodo = valorNoPeriodo.add(parcela);
+                    }
+                }
                 pessoas.get(pagamento.getFuncionario().getId())
                         .adicionarPagamento(pagamento.getFormaPagamento(), valorNoPeriodo, pagamento.getDataPagamento());
             }

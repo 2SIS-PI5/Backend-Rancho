@@ -1,11 +1,13 @@
 package sptech.school.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import sptech.school.dto.projection.MediaAvaliacaoProjection;
 import sptech.school.entity.Avaliacao;
 import sptech.school.entity.Funcionario;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.time.LocalDateTime;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +22,15 @@ public interface AvaliacaoRepository extends JpaRepository<Avaliacao, Long> {
     }
 
     List<Avaliacao> findByFuncionario(Funcionario funcionario);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT a FROM Avaliacao a
+            JOIN FETCH a.funcionario f
+            WHERE a.id IN :ids
+            ORDER BY a.id
+            """)
+    List<Avaliacao> findAllByIdForEmailUpdate(@Param("ids") List<Long> ids);
 
     @Query("""
             SELECT a FROM Avaliacao a JOIN FETCH a.funcionario f

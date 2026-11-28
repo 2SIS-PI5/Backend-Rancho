@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import sptech.school.config.RanchoTime;
 import sptech.school.entity.Avaliacao;
 import sptech.school.entity.Funcionario;
+import sptech.school.entity.enums.StatusFuncionario;
 import sptech.school.repository.AvaliacaoRepository;
 import sptech.school.service.exception.EmailProcessingRejectedException;
 
@@ -144,14 +145,39 @@ public class AvaliacaoEmailService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean enviarGrupo(List<Avaliacao> grupo) {
-        Funcionario funcionario = grupo.get(0).getFuncionario();
+        return claimAndSend(grupo.stream().map(Avaliacao::getId).toList(), true);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean enviarAvaliacao(Long avaliacaoId) {
+        if (!enabled || username == null || username.isBlank()) {
+            return false;
+        }
+        return claimAndSend(List.of(avaliacaoId), false);
+    }
+
+    private boolean claimAndSend(List<Long> avaliacaoIds, boolean noPendingIsSuccess) {
+        // After acquiring PESSIMISTIC_WRITE lock in repository.findAllByIdForEmailUpdate,
+        // re-check the retry limit against fresh DB state by filtering using current emailTentativas
+        List<Avaliacao> pendentes = repository.findAllByIdForEmailUpdate(avaliacaoIds)
+                .stream()
+                .filter(avaliacao -> avaliacao.getEmailEnviadoEm() == null)
+                .filter(avaliacao -> (avaliacao.getEmailTentativas() == null ? 0 : avaliacao.getEmailTentativas()) < maxTentativas)
+                .filter(avaliacao -> avaliacao.getFuncionario().getStatus() == StatusFuncionario.ATIVO)
+                .filter(avaliacao -> avaliacao.getFuncionario().getEmail() != null
+                        && !avaliacao.getFuncionario().getEmail().isBlank())
+                .toList();
+        if (pendentes.isEmpty()) {
+            return noPendingIsSuccess;
+        }
+        Funcionario funcionario = pendentes.get(0).getFuncionario();
         try {
             MimeMessage mensagem = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mensagem, true, "UTF-8");
             helper.setFrom(remetente == null || remetente.isBlank() ? username : remetente, "Rancho do Comanche");
             helper.setTo(funcionario.getEmail());
-            helper.setSubject(template.assunto(grupo.size()));
-            AvaliacaoEmailTemplate.Conteudo conteudo = template.criar(funcionario, grupo);
+            helper.setSubject(template.assunto(pendentes.size()));
+            AvaliacaoEmailTemplate.Conteudo conteudo = template.criar(funcionario, pendentes);
             ClassPathResource logo = new ClassPathResource("email/logo_rancho.png");
             String html = logo.exists()
                     ? conteudo.html()
@@ -161,21 +187,23 @@ public class AvaliacaoEmailService {
                 helper.addInline("logo", logo);
             }
             mailSender.send(mensagem);
-            LocalDateTime agora = LocalDateTime.now(RanchoTime.CLOCK);
-            grupo.forEach(avaliacao -> {
-                avaliacao.setEmailEnviadoEm(agora);
-                avaliacao.setEmailUltimoErro(null);
-            });
-            return true;
         } catch (Exception erro) {
             String mensagem = sanitizarErro(erro.getMessage());
-            grupo.forEach(avaliacao -> {
+            pendentes.forEach(avaliacao -> {
                 avaliacao.setEmailTentativas((avaliacao.getEmailTentativas() == null ? 0 : avaliacao.getEmailTentativas()) + 1);
                 avaliacao.setEmailUltimoErro(mensagem);
             });
+            repository.saveAll(pendentes);
             log.warn("Falha ao enviar avaliações do funcionário ID {}", funcionario.getId());
             return false;
         }
+        LocalDateTime agora = LocalDateTime.now(RanchoTime.CLOCK);
+        pendentes.forEach(avaliacao -> {
+            avaliacao.setEmailEnviadoEm(agora);
+            avaliacao.setEmailUltimoErro(null);
+        });
+        repository.saveAll(pendentes);
+        return true;
     }
 
     private String sanitizarErro(String erro) {

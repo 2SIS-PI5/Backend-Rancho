@@ -8,6 +8,11 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.access.AccessDeniedException;
@@ -87,6 +92,23 @@ public class RestExceptionHandler {
     @ExceptionHandler({MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class})
     public ResponseEntity<Map<String, String>> handleBadRequest(Exception exception) {
         return ResponseEntity.badRequest().body(Map.of("message", "Parâmetro ou corpo da requisição inválido."));
+    }
+
+    @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class,
+            HttpRequestMethodNotSupportedException.class, HttpMediaTypeNotAcceptableException.class,
+            HttpMediaTypeNotSupportedException.class})
+    public ResponseEntity<Map<String, String>> handleFrameworkClientError(Exception exception) {
+        HttpStatus status;
+        if (exception instanceof NoHandlerFoundException || exception instanceof NoResourceFoundException) {
+            status = HttpStatus.NOT_FOUND;
+        } else if (exception instanceof HttpRequestMethodNotSupportedException) {
+            status = HttpStatus.METHOD_NOT_ALLOWED;
+        } else if (exception instanceof HttpMediaTypeNotAcceptableException) {
+            status = HttpStatus.NOT_ACCEPTABLE;
+        } else {
+            status = HttpStatus.UNSUPPORTED_MEDIA_TYPE;
+        }
+        return ResponseEntity.status(status).body(Map.of("message", "Requisição não suportada."));
     }
 
     @ExceptionHandler(Exception.class)

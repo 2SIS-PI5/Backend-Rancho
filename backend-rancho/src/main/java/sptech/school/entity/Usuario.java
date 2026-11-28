@@ -25,4 +25,7 @@ public class Usuario {
 
     @Column(nullable = false)
     private String role;
+
+    @Column(name = "token_version", nullable = false, columnDefinition = "int not null default 0")
+    private int tokenVersion;
 }

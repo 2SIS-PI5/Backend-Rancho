@@ -13,6 +13,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import sptech.school.dto.response.AvaliacaoResponse;
 import sptech.school.entity.Avaliacao;
 import sptech.school.entity.Funcionario;
@@ -39,6 +41,7 @@ public class AvaliacaoService {
     private final AvaliacaoRepository avaliacaoRepository;
     private final FuncionarioRepository funcionarioRepository;
     private final UsuarioRepository usuarioRepository;
+    private final AvaliacaoEmailService avaliacaoEmailService;
 
     @Transactional
     public AvaliacaoResponse avaliar(Long id, AvaliacaoRequest request) {
@@ -67,6 +70,18 @@ public class AvaliacaoService {
 
         log.info("Avaliação salva com sucesso. Avaliação ID: {}, Funcionário ID: {}", salvo.getId(),
                 funcionario.getId());
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    avaliacaoEmailService.enviarAvaliacao(salvo.getId());
+                } catch (RuntimeException exception) {
+                    log.error("Falha ao processar e-mail da avaliação ID {} após confirmação. tipoErro={}",
+                            salvo.getId(), exception.getClass().getSimpleName());
+                }
+            }
+        });
 
         return AvaliacaoMapper.toResponse(salvo);
     }

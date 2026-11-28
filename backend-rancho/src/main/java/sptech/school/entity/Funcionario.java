@@ -11,7 +11,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "funcionario")
+@Table(name = "funcionario", uniqueConstraints = {
+        @UniqueConstraint(name = "uq_funcionario_email", columnNames = "email")})
 @Getter
 @Setter
 @NoArgsConstructor

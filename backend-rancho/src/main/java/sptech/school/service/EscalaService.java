@@ -10,6 +10,7 @@ import sptech.school.dto.response.EscalaResponse;
 import sptech.school.entity.Escala;
 import sptech.school.entity.EscalaFuncionario;
 import sptech.school.entity.Funcionario;
+import sptech.school.entity.enums.StatusFuncionario;
 import sptech.school.mapper.EscalaMapper;
 import sptech.school.repository.EscalaFuncionarioRepository;
 import sptech.school.repository.EscalaRepository;
@@ -67,6 +68,9 @@ public class EscalaService {
                     .orElseThrow(() -> new RuntimeException(
                             "Funcionário não encontrado: " + funcionarioId
                     ));
+            if (funcionario.getStatus() != StatusFuncionario.ATIVO) {
+                throw new RuntimeException("Não é permitido incluir funcionário inativo na escala.");
+            }
 
             EscalaFuncionario escalaFuncionario = new EscalaFuncionario();
 
@@ -103,7 +107,7 @@ public class EscalaService {
                 request.getFuncionariosIds()
         );
 
-        Escala escala = escalaRepository.findById(id)
+        Escala escala = escalaRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new RuntimeException(
                         "Escala não encontrada: " + id
                 ));
@@ -127,6 +131,9 @@ public class EscalaService {
                 : atuais.stream()
                         .map(atual -> atual.getFuncionario().getId())
                         .collect(java.util.stream.Collectors.toSet());
+        Set<Long> atuaisIds = atuais.stream()
+                .map(ef -> ef.getFuncionario().getId())
+                .collect(java.util.stream.Collectors.toSet());
         Map<Long, Funcionario> funcionariosSolicitados = new HashMap<>();
 
         for (Long funcionarioId : solicitados) {
@@ -135,13 +142,13 @@ public class EscalaService {
                     .orElseThrow(() -> new RuntimeException(
                             "Funcionário não encontrado: " + funcionarioId
                     ));
+            if (!atuaisIds.contains(funcionarioId)
+                    && funcionario.getStatus() != StatusFuncionario.ATIVO) {
+                throw new RuntimeException("Não é permitido incluir funcionário inativo na escala.");
+            }
 
             funcionariosSolicitados.put(funcionarioId, funcionario);
         }
-
-        Set<Long> atuaisIds = atuais.stream()
-                .map(ef -> ef.getFuncionario().getId())
-                .collect(java.util.stream.Collectors.toSet());
 
         for (EscalaFuncionario atual : atuais) {
 
@@ -171,6 +178,19 @@ public class EscalaService {
                 novo.setFuncionario(funcionariosSolicitados.get(funcionarioId));
 
                 escalaFuncionarioRepository.save(novo);
+            }
+        }
+
+        // Prevent changing date or shift when any escalaFuncionario already has a generated payment
+        boolean anyPaid = atuais.stream()
+                .anyMatch(atual -> pagamentoEscalaRepository.existsByEscalaFuncionarioId(atual.getId()));
+
+        if (anyPaid) {
+            if (!escala.getDataEscala().equals(request.getDataEscala())) {
+                throw new RuntimeException("Não é possível alterar a data da escala porque existem pagamentos gerados nesta escala.");
+            }
+            if (!escala.getTurno().equals(request.getTurno())) {
+                throw new RuntimeException("Não é possível alterar o turno da escala porque existem pagamentos gerados nesta escala.");
             }
         }
 

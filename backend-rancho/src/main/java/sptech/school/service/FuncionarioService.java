@@ -27,6 +27,7 @@ import sptech.school.repository.FuncionarioRepository;
 import sptech.school.repository.SetorRepository;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -43,10 +44,15 @@ public class FuncionarioService {
 
     @Transactional
     public FuncionarioResponse criar(FuncionarioRequest request) {
+        String email = normalizarEmail(request.getEmail());
+        if (funcionarioRepository.existsEmailNormalizado(email, null)) {
+            throw new RuntimeException("E-mail já cadastrado.");
+        }
         Setor setor = setorRepository.findById(request.getSetorId())
                 .orElseThrow(() -> new RuntimeException("Setor não encontrado"));
 
         Funcionario funcionario = FuncionarioMapper.toEntity(request, setor);
+        funcionario.setEmail(email);
         funcionario.setCriadoEm(LocalDateTime.now());
         funcionario.setStatus(StatusFuncionario.ATIVO);
 
@@ -63,6 +69,11 @@ public class FuncionarioService {
         Funcionario funcionario = funcionarioRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Funcionário não encontrado"));
 
+        String email = normalizarEmail(request.getEmail());
+        if (funcionarioRepository.existsEmailNormalizado(email, id)) {
+            throw new RuntimeException("E-mail já cadastrado.");
+        }
+
         Setor novoSetor = setorRepository.findById(request.getSetorId())
                 .orElseThrow(() -> new RuntimeException("Setor não encontrado"));
 
@@ -74,7 +85,7 @@ public class FuncionarioService {
 
         funcionario.setNome(request.getNome());
         funcionario.setTelefone(request.getTelefone());
-        funcionario.setEmail(request.getEmail().trim().toLowerCase());
+        funcionario.setEmail(email);
         funcionario.setChavePix(request.getChavePix());
         funcionario.setSetor(novoSetor);
         funcionario.setValorDiaria(request.getValorDiaria());
@@ -162,5 +173,9 @@ public class FuncionarioService {
                         MediaAvaliacaoProjection::getFuncionarioId,
                         avaliacao -> avaliacao
                 ));
+    }
+
+    private String normalizarEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 }
