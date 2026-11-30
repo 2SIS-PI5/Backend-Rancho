@@ -11,7 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "pagamento")
+@Table(name = "pagamento", indexes = {
+        @Index(name = "idx_pagamento_lote_geracao", columnList = "lote_geracao")
+})
 @Getter
 @Setter
 @NoArgsConstructor
@@ -52,6 +54,9 @@ public class Pagamento {
 
     @Column(nullable = false)
     private LocalDate periodoFim;
+
+    @Column(name = "lote_geracao", length = 36)
+    private String loteGeracao;
     
     @Version
     private Long versao;

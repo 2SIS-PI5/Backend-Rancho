@@ -219,41 +219,51 @@ public class HistoricoService {
 
         return escalasPorDia.entrySet()
                 .stream()
-                .map(entry -> {
+                .flatMap(entry -> {
 
                     LocalDate dia = entry.getKey();
 
-                    List<HistoricoDetalheFuncionarioResponse> funcionarios =
-                            entry.getValue()
-                                    .stream()
-                                    .map(ef -> ef.getFuncionario())
-                                    .collect(Collectors.toMap(
-                                            funcionario -> funcionario.getId(),
-                                            funcionario -> new HistoricoDetalheFuncionarioResponse(
-                                                    funcionario.getId(),
-                                                    funcionario.getNome(),
-                                                    funcionario.getSetor().getNome()
-                                            ),
-                                            (f1, f2) -> f1
-                                    ))
-                                    .values()
-                                    .stream()
-                                    .sorted((f1, f2) -> f1.getNome().compareTo(f2.getNome()))
-                                    .toList();
+                    return entry.getValue().stream()
+                            .collect(Collectors.groupingBy(
+                                    ef -> ef.getEscala().getTurno(),
+                                    TreeMap::new,
+                                    Collectors.toList()
+                            ))
+                            .entrySet().stream()
+                            .map(turnoEntry -> {
+                                List<HistoricoDetalheFuncionarioResponse> funcionarios =
+                                        turnoEntry.getValue()
+                                                .stream()
+                                                .map(ef -> ef.getFuncionario())
+                                                .collect(Collectors.toMap(
+                                                        funcionario -> funcionario.getId(),
+                                                        funcionario -> new HistoricoDetalheFuncionarioResponse(
+                                                                funcionario.getId(),
+                                                                funcionario.getNome(),
+                                                                funcionario.getSetor().getNome()
+                                                        ),
+                                                        (f1, f2) -> f1
+                                                ))
+                                                .values()
+                                                .stream()
+                                                .sorted((f1, f2) -> f1.getNome().compareTo(f2.getNome()))
+                                                .toList();
 
-                    DayOfWeek diaDaSemana = dia.getDayOfWeek();
+                                DayOfWeek diaDaSemana = dia.getDayOfWeek();
 
-                    String nomeDiaSemana = diaDaSemana.getDisplayName(
-                            TextStyle.FULL,
-                            Locale.forLanguageTag("pt-BR")
-                    );
+                                String nomeDiaSemana = diaDaSemana.getDisplayName(
+                                        TextStyle.FULL,
+                                        Locale.forLanguageTag("pt-BR")
+                                );
 
-                    return new HistoricoDetalhePeriodoResponse(
-                            dia,
-                            nomeDiaSemana,
-                            funcionarios.stream().count(),
-                            funcionarios
-                    );
+                                return new HistoricoDetalhePeriodoResponse(
+                                        dia,
+                                        nomeDiaSemana,
+                                        turnoEntry.getKey().name(),
+                                        (long) funcionarios.size(),
+                                        funcionarios
+                                );
+                            });
                 })
                 .toList();
     }

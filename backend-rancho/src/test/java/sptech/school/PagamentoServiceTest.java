@@ -53,7 +53,7 @@ class PagamentoServiceTest {
                 participacao(funcionarioA, "2026-01-03"),
                 participacao(funcionarioA, "2026-01-04"),
                 participacao(funcionarioB, "2026-01-03"));
-        when(pagamentoEscalaRepository.findEscalasAindaNaoPagas()).thenReturn(participacoes);
+        when(pagamentoEscalaRepository.findEscalasAindaNaoPagas(any())).thenReturn(participacoes);
 
         service.gerarPagamentos();
 
@@ -73,7 +73,7 @@ class PagamentoServiceTest {
     @Test
     void geraPagamentoUmaVezPorDiaMesmoComDoisTurnos() {
         Funcionario funcionario = funcionario(1L, "150.00", false);
-        when(pagamentoEscalaRepository.findEscalasAindaNaoPagas()).thenReturn(List.of(
+        when(pagamentoEscalaRepository.findEscalasAindaNaoPagas(any())).thenReturn(List.of(
                 participacao(funcionario, "2026-01-03", 10L, Turno.DIA),
                 participacao(funcionario, "2026-01-03", 11L, Turno.NOITE)));
 
@@ -132,7 +132,7 @@ class PagamentoServiceTest {
     @Test
     void ajudaTransporteNaoAlteraValorQuandoRegraAtualCalculaSomenteDiarias() {
         Funcionario funcionario = funcionario(1L, "150.00", true);
-        when(pagamentoEscalaRepository.findEscalasAindaNaoPagas())
+        when(pagamentoEscalaRepository.findEscalasAindaNaoPagas(any()))
                 .thenReturn(List.of(participacao(funcionario, "2026-01-03")));
 
         service.gerarPagamentos();
@@ -145,12 +145,29 @@ class PagamentoServiceTest {
 
     @Test
     void naoGeraPagamentoQuandoTodasAsEscalasJaEstaoVinculadas() {
-        when(pagamentoEscalaRepository.findEscalasAindaNaoPagas()).thenReturn(List.of());
+        when(pagamentoEscalaRepository.findEscalasAindaNaoPagas(any())).thenReturn(List.of());
 
         Map<String, Object> resultado = service.gerarPagamentos();
 
         assertEquals(0, resultado.get("quantidadeGerada"));
         verifyNoInteractions(pagamentoRepository);
+    }
+
+    @Test
+    void pagamentoDeOutroFuncionarioNaMesmaDataNaoReduzDiarias() {
+        Funcionario funcionarioPago = funcionario(1L, "100.00", false);
+        Funcionario funcionarioPendente = funcionario(2L, "125.50", false);
+        EscalaFuncionario participacaoPaga = participacao(funcionarioPago, "2026-01-03");
+        when(pagamentoEscalaRepository.findEscalasAindaNaoPagas(any()))
+                .thenReturn(List.of(participacao(funcionarioPendente, "2026-01-03")));
+        when(pagamentoRepository.buscarPagosPelasDatasTrabalhadas(any(), any()))
+                .thenReturn(List.of(pagamento(funcionarioPago, "100.00", List.of(participacaoPaga))));
+
+        service.gerarPagamentos();
+
+        ArgumentCaptor<Pagamento> captor = ArgumentCaptor.forClass(Pagamento.class);
+        verify(pagamentoRepository).save(captor.capture());
+        assertEquals(new BigDecimal("125.50"), captor.getValue().getValor());
     }
 
     @Test

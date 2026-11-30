@@ -14,10 +14,14 @@ import sptech.school.mapper.PagamentoMapper;
 import sptech.school.repository.PagamentoEscalaRepository;
 import sptech.school.repository.PagamentoRepository;
 import sptech.school.entity.Pagamento;
+import sptech.school.config.RanchoTime;
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -35,7 +39,9 @@ public class PagamentoService {
         log.info("Iniciando geração de pagamentos.");
 
         List<EscalaFuncionario> escalasNaoPagas =
-                pagamentoEscalaRepository.findEscalasAindaNaoPagas();
+                pagamentoEscalaRepository.findEscalasAindaNaoPagas(
+                        LocalDate.now(RanchoTime.CLOCK).with(
+                                TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)));
 
         if (escalasNaoPagas.isEmpty()) {
             log.info("Não existem escalas pendentes de pagamento.");
@@ -62,6 +68,11 @@ public class PagamentoService {
                                 ef -> ef.getFuncionario().getId()
                         ));
 
+        List<Pagamento> cicloAtivo = buscarCicloAtivo();
+        String lote = cicloAtivo.isEmpty()
+                ? UUID.randomUUID().toString()
+                : cicloAtivo.getFirst().getLoteGeracao();
+
         int quantidadeGerada = 0;
 
         for (Map.Entry<Long, List<EscalaFuncionario>> entrada
@@ -87,6 +98,7 @@ public class PagamentoService {
 
             // Determine which dates are already settled (appear in existing pagamentos' escalas)
             java.util.Set<LocalDate> datasPagas = pagamentosPagos.stream()
+                    .filter(p -> p.getFuncionario().getId().equals(funcionarioId))
                     .flatMap(p -> p.getEscalas().stream())
                     .map(pe -> pe.getEscalaFuncionario().getEscala().getDataEscala())
                     .collect(Collectors.toSet());
@@ -102,6 +114,7 @@ public class PagamentoService {
             pagamento.setPeriodoFim(periodoFim);
             pagamento.setFuncionario(participacoes.get(0).getFuncionario());
             pagamento.setValor(valorTotal);
+            pagamento.setLoteGeracao(lote);
 
             pagamentoRepository.save(pagamento);
 
@@ -113,6 +126,7 @@ public class PagamentoService {
                 pagamentoEscala.setEscalaFuncionario(participacao);
 
                 pagamentoEscalaRepository.save(pagamentoEscala);
+                pagamento.getEscalas().add(pagamentoEscala);
             }
 
             quantidadeGerada++;
@@ -145,9 +159,10 @@ public class PagamentoService {
             throw new RuntimeException("A forma de pagamento é obrigatória.");
         }
 
+        validarCicloAtivo(pagamento);
         pagamento.setFormaPagamento(formaPagamento);
         pagamento.setStatus(StatusPagamento.PAGO);
-        pagamento.setDataPagamento(LocalDate.now());
+        pagamento.setDataPagamento(LocalDate.now(RanchoTime.CLOCK));
 
         // save will trigger optimistic locking via @Version on Pagamento entity
         pagamentoRepository.save(pagamento);
@@ -170,6 +185,7 @@ public class PagamentoService {
             throw new RuntimeException("Este pagamento ainda não foi realizado.");
         }
 
+        validarCicloAtivo(pagamento);
         FormaPagamento formaAnterior = pagamento.getFormaPagamento();
 
         pagamento.setStatus(StatusPagamento.PENDENTE);
@@ -189,9 +205,9 @@ public class PagamentoService {
 
         log.info("Iniciando consulta do resumo do período.");
 
-        Pagamento ultimoPagamento = pagamentoRepository.findTopByOrderByIdDesc().orElse(null);
+        List<Pagamento> pagamentos = buscarCicloAtivo();
 
-        if (ultimoPagamento == null) {
+        if (pagamentos.isEmpty()) {
 
             return pagamentoMapper.toResumoResponse(
                     BigDecimal.ZERO,
@@ -201,21 +217,22 @@ public class PagamentoService {
             );
         }
 
-        LocalDate inicio = ultimoPagamento.getPeriodoInicio();
-        LocalDate fim = ultimoPagamento.getPeriodoFim();
-
-        log.info("Período utilizado no resumo: {} até {}", inicio, fim);
-
-        BigDecimal totalPagoPix = pagamentoRepository.somarPagoPix(inicio, fim);
-
-        BigDecimal totalPagoDinheiro = pagamentoRepository.somarPagoDinheiro(inicio, fim);
-
-        BigDecimal custoTotalMO = pagamentoRepository.somarCustoTotalMO(inicio, fim);
+        BigDecimal totalPagoPix = somarPagos(pagamentos, FormaPagamento.PIX);
+        BigDecimal totalPagoDinheiro = somarPagos(pagamentos, FormaPagamento.DINHEIRO);
+        BigDecimal custoTotalMO = pagamentos.stream()
+                .map(Pagamento::getValor)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         log.info("Resumo calculado. PIX: {}, Dinheiro: {}, Custo total M.O.: {}", totalPagoPix,
                 totalPagoDinheiro, custoTotalMO);
 
-        return pagamentoMapper.toResumoResponse(totalPagoPix, totalPagoDinheiro, custoTotalMO, ultimoPagamento);
+        PagamentoResumoResponse resumo = pagamentoMapper.toResumoResponse(
+                totalPagoPix, totalPagoDinheiro, custoTotalMO, null);
+        resumo.setInicio(pagamentos.stream().map(Pagamento::getPeriodoInicio)
+                .min(LocalDate::compareTo).orElseThrow());
+        resumo.setFim(pagamentos.stream().map(Pagamento::getPeriodoFim)
+                .max(LocalDate::compareTo).orElseThrow());
+        return resumo;
     }
 
     @Transactional
@@ -224,9 +241,9 @@ public class PagamentoService {
         log.info("Listando pagamentos pendentes. Setor: {}",
                 setor == null ? "TODOS" : setor);
 
-        List<Pagamento> pagamentos = pagamentoRepository
-                .buscarPagamentosPendentes()
+        List<Pagamento> pagamentos = buscarCicloAtivo()
                 .stream()
+                .filter(p -> p.getStatus() == StatusPagamento.PENDENTE)
                 .filter(p -> setor == null ||
                         p.getFuncionario().getSetor().getNome().equals(setor))
                 .toList();
@@ -242,10 +259,7 @@ public class PagamentoService {
         log.info("Listando pagamentos realizados. Setor: {}",
                 setor == null ? "TODOS" : setor);
 
-        LocalDate dataLimite = LocalDate.now().minusDays(3);
-
-        List<Pagamento> pagamentos = pagamentoRepository
-                .buscarPagamentosVisiveis(dataLimite)
+        List<Pagamento> pagamentos = buscarCicloAtivo()
                 .stream()
                 .filter(p -> p.getStatus() == StatusPagamento.PAGO)
                 .filter(p -> setor == null ||
@@ -263,10 +277,7 @@ public class PagamentoService {
         log.info("Listando pagamentos visíveis. Setor: {}",
                 setor == null ? "TODOS" : setor);
 
-        LocalDate dataLimite = LocalDate.now().minusDays(3);
-
-        List<Pagamento> pagamentos = pagamentoRepository
-                .buscarPagamentosVisiveis(dataLimite)
+        List<Pagamento> pagamentos = buscarCicloAtivo()
                 .stream()
                 .filter(p -> setor == null ||
                         p.getFuncionario().getSetor().getNome().equals(setor))
@@ -275,6 +286,44 @@ public class PagamentoService {
         log.info("Pagamentos encontrados: {}", pagamentos.size());
 
         return pagamentoMapper.toResponseList(pagamentos);
+    }
+
+    private List<Pagamento> buscarCicloAtivo() {
+        Pagamento ultimo = pagamentoRepository.findTopByLoteGeracaoIsNotNullOrderByIdDesc()
+                .orElse(null);
+        if (ultimo == null) {
+            return List.of();
+        }
+
+        List<Pagamento> pagamentos = pagamentoRepository.buscarPorLote(ultimo.getLoteGeracao());
+        if (pagamentos.stream().anyMatch(p -> p.getStatus() == StatusPagamento.PENDENTE)) {
+            return pagamentos;
+        }
+
+        LocalDate ultimaQuitacao = pagamentos.stream()
+                .map(Pagamento::getDataPagamento)
+                .filter(java.util.Objects::nonNull)
+                .max(LocalDate::compareTo)
+                .orElseThrow(() -> new IllegalStateException("Lote quitado sem data de pagamento."));
+        if (!LocalDate.now(RanchoTime.CLOCK).isBefore(ultimaQuitacao.plusDays(2))) {
+            return List.of();
+        }
+        return pagamentos;
+    }
+
+    private BigDecimal somarPagos(List<Pagamento> pagamentos, FormaPagamento forma) {
+        return pagamentos.stream()
+                .filter(p -> p.getStatus() == StatusPagamento.PAGO && p.getFormaPagamento() == forma)
+                .map(Pagamento::getValor)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private void validarCicloAtivo(Pagamento pagamento) {
+        boolean ativo = buscarCicloAtivo().stream()
+                .anyMatch(p -> p.getId().equals(pagamento.getId()));
+        if (!ativo) {
+            throw new RuntimeException("Não é permitido alterar pagamento fora do ciclo ativo.");
+        }
     }
 
 }
